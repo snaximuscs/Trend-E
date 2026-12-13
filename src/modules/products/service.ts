@@ -27,7 +27,10 @@ export const productSchema = z.object({
   seoTitle: opt,
   seoDesc: z.string().trim().max(300).optional().transform((v) => v || null),
 })
-export type ProductInput = z.input<typeof productSchema>
+// zod 4 types preprocessed fields as required keys; they may be omitted
+type Loose<T, K extends keyof T> = Omit<T, K> & Partial<Pick<T, K>>
+export type ProductInput = Loose<z.input<typeof productSchema>, 'salePrice' | 'saleStartsAt' | 'saleEndsAt'>
+export type VariantInput = Loose<z.input<typeof variantSchema>, 'price' | 'cost'>
 
 export const variantSchema = z.object({
   sku: z.string().trim().max(60).optional(),
@@ -90,7 +93,7 @@ export async function saveProduct(storeId: string, actor: Actor, input: ProductI
   })
 }
 
-export async function saveVariant(storeId: string, productId: string, input: z.input<typeof variantSchema>, id?: string) {
+export async function saveVariant(storeId: string, productId: string, input: VariantInput, id?: string) {
   const { sku, ...data } = variantSchema.parse(input)
   await assertCanWrite(storeId)
   if (!(await db.product.findFirst({ where: { id: productId, storeId } }))) throw notFound('Бараа')
