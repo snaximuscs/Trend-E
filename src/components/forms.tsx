@@ -1,5 +1,5 @@
 'use client'
-import { useActionState, useEffect, useRef, type ReactNode } from 'react'
+import { useActionState, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useFormStatus } from 'react-dom'
 import { CheckCircle2, CircleAlert, Loader2 } from 'lucide-react'
 import type { ActionState } from '@/lib/web'
@@ -28,19 +28,21 @@ export function ActionForm({ action, children, className, reset, confirm, event,
       {state.error && (
         <p role="alert" className="col-span-full flex items-start gap-2 text-sm text-bad"><CircleAlert size={16} className="mt-0.5 shrink-0" />{state.error}</p>
       )}
-      {state.ok && !quiet && <Toast key={Math.random()} text={state.ok} />}
+      {state.ok && !quiet && <Toast at={state} text={state.ok} />}
     </form>
   )
 }
 
-function Toast({ text }: { text: string }) {
-  const ref = useRef<HTMLDivElement>(null)
+// `at` is the action result object: a new result shows the toast again, the timer hides it.
+function Toast({ text, at }: { text: string; at: object }) {
+  const [dismissed, setDismissed] = useState<object | null>(null)
   useEffect(() => {
-    const t = setTimeout(() => ref.current?.remove(), 3500)
+    const t = setTimeout(() => setDismissed(at), 3500)
     return () => clearTimeout(t)
-  }, [])
+  }, [at])
+  if (dismissed === at) return null
   return (
-    <div ref={ref} role="status" className="enter fixed right-4 bottom-20 z-50 flex items-center gap-2 rounded-xl border border-line bg-surface px-4 py-3 text-sm font-medium shadow-lg md:bottom-4">
+    <div role="status" className="enter fixed right-4 bottom-20 z-50 flex items-center gap-2 rounded-xl border border-line bg-surface px-4 py-3 text-sm font-medium shadow-lg md:bottom-4">
       <CheckCircle2 size={18} className="text-ok" />{text}
     </div>
   )

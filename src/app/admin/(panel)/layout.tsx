@@ -33,7 +33,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       poll={ctx.can('dashboard.view')}
       top={<>
         {ctx.can('orders.view') && (
-          <form action="/admin/orders" role="search"><input className="input !min-h-8 !w-44" name="q" placeholder="Захиалга хайх" aria-label="Захиалга хайх" /></form>
+          <form action="/admin/orders" role="search" className="hidden sm:block"><input className="input !min-h-8 !w-44" name="q" placeholder="Захиалга хайх" aria-label="Захиалга хайх" /></form>
         )}
         {ctx.members.length > 1 && (
           <form action={switchStore} className="flex gap-1">
@@ -44,7 +44,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         <Link className="btn btn-sm" href={base(ctx.store.slug) || '/'} target="_blank">Дэлгүүр</Link>
       </>}
       user={<>
-        <Link className="btn btn-sm" href="/admin/settings/security" title={ctx.roleName}>{ctx.user.name}</Link>
+        <Link className="btn btn-sm !hidden sm:!inline-flex" href="/admin/settings/security" title={ctx.roleName}>{ctx.user.name}</Link>
         <form action={logoutAction}><button className="btn btn-sm">Гарах</button></form>
       </>}
     >

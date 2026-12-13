@@ -16,6 +16,11 @@ const csp = [
   "object-src 'none'",
 ].join('; ')
 
+// Storefront paths served at the domain root belong to the primary store (read at build time).
+const primary = process.env.DEFAULT_STORE_SLUG || 'trend-shop'
+const SHOP = 'products|product|category|brand|search|new-arrivals|best-sellers|discounts|cart|checkout|wishlist|account|orders|track|contact|about|faq|privacy|terms|returns'
+const STORE = '/store/:slug([a-z0-9-]{2,80})'
+
 const config: NextConfig = {
   poweredByHeader: false,
   serverExternalPackages: ['@node-rs/argon2', 'sharp', 'bullmq', 'ioredis', 'exceljs', '@prisma/client'],
@@ -25,6 +30,19 @@ const config: NextConfig = {
       // Server Actions compare Origin with the forwarded host behind the tunnel.
       allowedOrigins: domain ? [domain, `www.${domain}`] : undefined,
     },
+  },
+  async rewrites() {
+    return {
+      beforeFiles: [
+        { source: '/', destination: `/s/${primary}` },
+        { source: `/:section(${SHOP})/:path*`, destination: `/s/${primary}/:section/:path*` },
+        { source: `${STORE}/admin/:path*`, destination: '/store-admin/:slug/:path*' },
+        { source: STORE, destination: '/s/:slug' },
+        { source: `${STORE}/:path*`, destination: '/s/:slug/:path*' },
+      ],
+      afterFiles: [],
+      fallback: [],
+    }
   },
   async headers() {
     return [{

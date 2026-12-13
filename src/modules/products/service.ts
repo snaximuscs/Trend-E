@@ -78,7 +78,7 @@ export async function saveProduct(storeId: string, actor: Actor, input: ProductI
     }
     const p = await tx.product.create({ data: { ...data, slug, storeId } })
     const v = await tx.productVariant.create({
-      data: { storeId, productId: p.id, sku: initial?.sku?.trim() || `SKU-${randomToken(5).toUpperCase()}`, cost: initial?.cost ?? null },
+      data: { storeId, productId: p.id, sku: initial?.sku?.trim() || `SKU-${randomToken(8).replace(/[-_]/g, '').slice(0, 7).toUpperCase()}`, cost: initial?.cost ?? null },
     })
     const warehouse = await tx.warehouse.findFirstOrThrow({ where: { storeId }, orderBy: { isDefault: 'desc' } })
     await moveStock(tx, { storeId, variantId: v.id, warehouseId: warehouse.id, change: Math.max(0, initial?.stock ?? 0), reason: 'Анхны үлдэгдэл', userId: actor.userId })
@@ -99,7 +99,7 @@ export async function saveVariant(storeId: string, productId: string, input: z.i
       const done = await db.productVariant.updateMany({ where: { id, storeId, productId }, data: { ...data, ...(sku ? { sku } : {}) } })
       if (!done.count) throw notFound('Хувилбар')
     } else {
-      await db.productVariant.create({ data: { ...data, storeId, productId, sku: sku || `SKU-${randomToken(5).toUpperCase()}` } })
+      await db.productVariant.create({ data: { ...data, storeId, productId, sku: sku || `SKU-${randomToken(8).replace(/[-_]/g, '').slice(0, 7).toUpperCase()}` } })
     }
   } catch (e) {
     if (isUniqueError(e)) throw new AppError('SKU давхардаж байна.')
@@ -117,7 +117,7 @@ export async function duplicateProduct(storeId: string, actor: Actor, id: string
     const warehouse = await tx.warehouse.findFirstOrThrow({ where: { storeId }, orderBy: { isDefault: 'desc' } })
     for (const v of variants) {
       const nv = await tx.productVariant.create({
-        data: { storeId, productId: copy.id, sku: `SKU-${randomToken(5).toUpperCase()}`, color: v.color, size: v.size, option: v.option, price: v.price, cost: v.cost },
+        data: { storeId, productId: copy.id, sku: `SKU-${randomToken(8).replace(/[-_]/g, '').slice(0, 7).toUpperCase()}`, color: v.color, size: v.size, option: v.option, price: v.price, cost: v.cost },
       })
       await tx.inventory.create({ data: { storeId, variantId: nv.id, warehouseId: warehouse.id } })
     }

@@ -80,6 +80,7 @@ export async function checkout(slug: string, key: string, _: ActionState, fd: Fo
       }
     }
     token = order.trackingToken
+    revalidatePath('/', 'layout') // the cart badge
   })
   if (token) redirect(`${base(slug)}/track/${token}?new=1`)
   return state
@@ -137,6 +138,7 @@ export async function findOrder(slug: string, _: ActionState, fd: FormData): Pro
     const order = await db.order.findFirst({ where: { storeId: store.id, number: str(fd, 'number').toUpperCase(), phone: phoneMn(str(fd, 'phone')) ?? '-' } })
     if (!order) throw new AppError('Захиалгын дугаар эсвэл утас таарахгүй байна.')
     token = order.trackingToken
+    revalidatePath('/', 'layout') // the cart badge
   })
   if (token) redirect(`${base(slug)}/track/${token}`)
   return state
