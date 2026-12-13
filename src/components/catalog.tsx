@@ -1,12 +1,13 @@
 import Link from 'next/link'
 import type { Prisma } from '@prisma/client'
-import { Heart, Plus } from 'lucide-react'
+import { Heart, ShoppingCart } from 'lucide-react'
 import { db } from '@/lib/db'
 import { base, currentUser } from '@/lib/web'
 import { money } from '@/lib/format'
 import { currentPrice } from '@/modules/products/service'
 import { addToCart, toggleWishlist } from '@/app/s/[store]/actions'
 import { ActionForm, Submit } from './forms'
+import { StoreSidebar } from './store-nav'
 import { Empty, Pager, pageOf } from './ui'
 
 export const cardInclude = {
@@ -17,42 +18,39 @@ export type CardProduct = Prisma.ProductGetPayload<{ include: typeof cardInclude
 
 export const visible = (storeId: string): Prisma.ProductWhereInput => ({ storeId, status: 'ACTIVE', variants: { some: { active: true } } })
 
-const PASTEL = ['#eeeaff', '#e3f6f0', '#e6f0ff', '#ffece7']
-
 export async function ProductGrid({ slug, products }: { slug: string; products: CardProduct[] }) {
   const user = await currentUser()
   const liked = new Set(user ? (await db.wishlistItem.findMany({ where: { userId: user.id, productId: { in: products.map((p) => p.id) } } })).map((w) => w.productId) : [])
   return (
-    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
-      {products.map((p, i) => {
+    <div className="grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-3 xl:grid-cols-4">
+      {products.map((p) => {
         const { price, original } = currentPrice(p)
         const stock = p.variants.reduce((a, v) => a + v.inventory.reduce((s, x) => s + Math.max(0, x.quantity), 0), 0)
         const only = p.variants.length === 1 && !p.variants[0].color && !p.variants[0].size && !p.variants[0].option
         const href = `${base(slug)}/product/${p.slug}`
         return (
-          <article key={p.id} className="group relative flex min-w-0 flex-col rounded-2xl p-3 text-[#191927] transition-shadow duration-200 hover:shadow-lg" style={{ background: PASTEL[i % 4] }}>
-            <ActionForm action={toggleWishlist.bind(null, slug, p.id)} className="absolute top-3 right-3 z-10">
-              <Submit className="grid size-9 cursor-pointer place-items-center rounded-full bg-white/90" label="Хадгалах"><Heart size={17} fill={liked.has(p.id) ? '#7651e8' : 'none'} /></Submit>
-            </ActionForm>
-            {price < original && <span className="absolute top-3 left-3 rounded-full bg-[#c22f34] px-2 py-0.5 text-xs font-bold text-white">-{Math.round((1 - price / original) * 100)}%</span>}
-            <Link href={href} className="flex flex-1 flex-col">
-              <span className="grid h-36 place-items-center md:h-44">
-                {p.images[0] ? <img src={`/media/${p.images[0].mediaId}?thumb=1`} alt={p.name} loading="lazy" className="max-h-full max-w-full object-contain mix-blend-multiply transition-transform duration-200 group-hover:scale-105" /> : <span className="text-sm opacity-60">Зураг байхгүй</span>}
+          <article key={p.id} className="group relative flex min-w-0 flex-col items-center text-center">
+            <Link href={href} className="flex w-full flex-1 flex-col items-center">
+              {/* white stage keeps product photos with white backgrounds clean in every theme */}
+              <span className="relative grid aspect-square w-full max-w-44 place-items-center overflow-hidden rounded-2xl bg-white p-3 text-[#191927] transition-shadow duration-200 group-hover:shadow-lg">
+                {p.images[0] ? <img src={`/media/${p.images[0].mediaId}?thumb=1`} alt={p.name} loading="lazy" className="max-h-full max-w-full object-contain transition-transform duration-300 group-hover:scale-105" /> : <span className="text-sm opacity-60">Зураг байхгүй</span>}
+                {price < original && <span className="absolute top-2 left-2 rounded-full bg-[#c22f34] px-2 py-0.5 text-xs font-bold text-white">-{Math.round((1 - price / original) * 100)}%</span>}
               </span>
-              <span className="mt-2 line-clamp-2 min-h-10 text-sm font-semibold break-words">{p.name}</span>
+              <span className="mt-3 line-clamp-2 min-h-10 max-w-44 text-sm break-words text-muted">{p.name}</span>
+              <b className="mt-1">{money(price)}</b>
+              <s className="h-4 text-xs text-muted">{price < original ? money(original) : ''}</s>
             </Link>
-            <div className="mt-1 flex items-end justify-between gap-2">
-              <div className="min-w-0">
-                {price < original && <s className="block text-xs opacity-60">{money(original)}</s>}
-                <b className="text-sm">{money(price)}</b>
-              </div>
-              {stock <= 0 ? <span className="text-xs font-semibold text-[#c22f34]">Дууссан</span>
+            <div className="mt-2 flex items-center justify-center gap-2">
+              {stock <= 0 ? <span className="text-xs font-semibold text-bad">Дууссан</span>
                 : only ? (
                   <ActionForm action={addToCart.bind(null, slug)} event="open-cart" quiet>
                     <input type="hidden" name="variantId" value={p.variants[0].id} /><input type="hidden" name="quantity" value="1" />
-                    <Submit className="grid size-9 cursor-pointer place-items-center rounded-full bg-white/90" label="Сагсанд нэмэх"><Plus size={18} /></Submit>
+                    <Submit className="pill" label={`${p.name} сагсанд нэмэх`}><ShoppingCart size={12} />Авах</Submit>
                   </ActionForm>
-                ) : <Link href={href} className="rounded-full bg-white/90 px-3 py-2 text-xs font-semibold">Сонгох</Link>}
+                ) : <Link href={href} className="pill">Сонгох</Link>}
+              <ActionForm action={toggleWishlist.bind(null, slug, p.id)}>
+                <Submit className="grid size-7 cursor-pointer place-items-center rounded-full text-[#e8a200]" label="Хадгалах"><Heart size={17} fill={liked.has(p.id) ? 'currentColor' : 'none'} /></Submit>
+              </ActionForm>
             </div>
           </article>
         )
@@ -115,12 +113,13 @@ export async function Catalog({ slug, storeId, title, path, search, fixed = {} }
   )
 
   return (
-    <div className="wrap py-6">
-      <h1>{cat?.name ?? brand?.name ?? title}</h1>
-      <div className="mt-4 grid gap-5 md:grid-cols-[230px_1fr]">
-        <details className="card h-fit !p-4 md:open:block" open={false}>
+    <div className="wrap shell">
+      <StoreSidebar slug={slug} storeId={storeId} active={cat?.slug} />
+      <div className="min-w-0">
+        <h1 className="shelf">{cat?.name ?? brand?.name ?? title}</h1>
+        <details className="panel mt-3 p-4">
           <summary className="cursor-pointer font-semibold">Шүүлтүүр</summary>
-          <form action={action} className="mt-3 grid gap-3">
+          <form action={action} className="mt-3 grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-4">
             {!fixed.q && <label className="label">Хайх<input className="input" name="q" defaultValue={s.q} /></label>}
             {select('category', 'Ангилал', categories.map((c) => [c.slug, c.name]))}
             {select('brand', 'Брэнд', brands.map((b) => [b.slug, b.name]))}
@@ -137,7 +136,7 @@ export async function Catalog({ slug, storeId, title, path, search, fixed = {} }
             <Link className="btn" href={action}>Цэвэрлэх</Link>
           </form>
         </details>
-        <div>
+        <div className="mt-6">
           {products.length ? <ProductGrid slug={slug} products={products} /> : <Empty>Тохирох бараа олдсонгүй.</Empty>}
           <Pager page={page} total={total} size={SIZE} path={action} params={search} />
         </div>

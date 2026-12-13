@@ -9,6 +9,7 @@ import { date } from '@/lib/format'
 import { currentPrice } from '@/modules/products/service'
 import { cardInclude, ProductGrid, visible } from '@/components/catalog'
 import { ProductBuy } from '@/components/product-client'
+import { StoreSidebar } from '@/components/store-nav'
 import { RecentlyViewed } from '@/components/shop-client'
 import { ActionForm, Submit } from '@/components/forms'
 import { addToCart, toggleWishlist, writeReview } from '../../actions'
@@ -64,7 +65,9 @@ export default async function ProductPage({ params }: P) {
   const specs = (p.specs ?? '').split('\n').map((l) => l.split(/:(.*)/s)).filter((x) => x[0]?.trim())
 
   return (
-    <div className="wrap py-6">
+    <div className="wrap shell">
+      <StoreSidebar slug={s} storeId={store.id} active={category?.slug} />
+      <div className="min-w-0">
       {/* "<" is escaped so product text cannot close the script tag */}
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }} />
       <nav aria-label="Замчлал" className="mb-4 text-sm text-muted">
@@ -108,6 +111,7 @@ export default async function ProductPage({ params }: P) {
 
       {related.length > 0 && <section className="mt-10"><h2 className="mb-4">Төстэй бараа</h2><ProductGrid slug={s} products={related} /></section>}
       <RecentlyViewed slug={s} base={b} current={{ name: p.name, slug: p.slug, price: variants[0].price, image: p.images[0]?.mediaId ?? null }} />
+      </div>
     </div>
   )
 }

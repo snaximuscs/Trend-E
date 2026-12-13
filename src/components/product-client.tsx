@@ -9,6 +9,11 @@ export type VariantView = {
   price: number; original: number; stock: number; imageId: string | null
 }
 const AXES = [['color', 'Өнгө'], ['size', 'Хэмжээ'], ['option', 'Сонголт']] as const
+// colour names staff commonly type; unknown names stay as text buttons
+const SWATCH: Record<string, string> = {
+  хар: '#1d1d22', цагаан: '#f5f5f2', улаан: '#d9262e', цэнхэр: '#2f6fd6', хөх: '#24365e', ногоон: '#3f9b6b', шар: '#f2c230', ягаан: '#e98bb0',
+  нил: '#8b6fe0', саарал: '#8d8f98', мөнгөлөг: '#d5d7dc', алтлаг: '#d9bc7a', бор: '#7a5338',
+}
 
 export function ProductBuy({ name, images, variants, action }: {
   name: string; images: string[]; variants: VariantView[]; action: (s: ActionState, fd: FormData) => Promise<ActionState>
@@ -30,10 +35,10 @@ export function ProductBuy({ name, images, variants, action }: {
   const step = (d: number) => setShot(images[(images.indexOf(shot) + d + images.length) % images.length])
 
   return (
-    <div className="grid gap-8 md:grid-cols-2">
+    <div className="grid gap-8 md:grid-cols-2 md:gap-10">
       <div>
         <div
-          className="card grid aspect-square place-items-center overflow-hidden !p-4"
+          className="panel grid aspect-square place-items-center overflow-hidden !bg-white p-4"
           onPointerDown={(e) => { touch.current = e.clientX }}
           onPointerUp={(e) => { const d = e.clientX - touch.current; if (Math.abs(d) > 45 && images.length > 1) step(d < 0 ? 1 : -1) }}
           onMouseMove={(e) => { const r = e.currentTarget.getBoundingClientRect(); setZoom(`${((e.clientX - r.left) / r.width) * 100}% ${((e.clientY - r.top) / r.height) * 100}%`) }}
@@ -54,7 +59,7 @@ export function ProductBuy({ name, images, variants, action }: {
       </div>
 
       <div className="min-w-0">
-        <h1 className="break-words">{name}</h1>
+        <h1 className="!text-3xl break-words">{name}</h1>
         <div className="mt-3 flex flex-wrap items-center gap-3">
           <b className="text-2xl">{money(v.price)}</b>
           {v.original > v.price && <><s className="text-muted">{money(v.original)}</s><span className="badge badge-bad">-{Math.round((1 - v.price / v.original) * 100)}%</span></>}
@@ -71,7 +76,11 @@ export function ProductBuy({ name, images, variants, action }: {
               <div className="flex flex-wrap gap-2">
                 {values.map((val) => {
                   const possible = variants.some((x) => x[axis] === val && x.stock > 0)
-                  return <button type="button" key={val} onClick={() => choose(axis, val)} disabled={!possible} aria-pressed={v[axis] === val} className={`chip ${v[axis] === val ? 'chip-on' : ''} disabled:line-through disabled:opacity-40`}>{val}</button>
+                  const on = v[axis] === val
+                  const swatch = axis === 'color' ? SWATCH[val.trim().toLowerCase()] : undefined
+                  return swatch
+                    ? <button type="button" key={val} onClick={() => choose(axis, val)} disabled={!possible} aria-pressed={on} aria-label={val} title={val} className={`size-8 cursor-pointer rounded-full border-2 p-0.5 disabled:opacity-30 ${on ? 'border-primary' : 'border-transparent'}`}><span className="block size-full rounded-full border border-black/15" style={{ background: swatch }} /></button>
+                    : <button type="button" key={val} onClick={() => choose(axis, val)} disabled={!possible} aria-pressed={on} className={`min-h-11 cursor-pointer rounded-lg border px-4 text-sm font-semibold disabled:line-through disabled:opacity-40 ${on ? 'border-primary bg-tint text-primary' : 'border-line bg-surface'}`}>{val}</button>
                 })}
               </div>
             </fieldset>
@@ -84,8 +93,8 @@ export function ProductBuy({ name, images, variants, action }: {
             <input className="input" type="number" name="quantity" min={1} max={Math.max(1, Math.min(v.stock, 99))} value={qty} onChange={(e) => setQty(Number(e.target.value))} />
           </label>
           {v.stock > 0 ? <>
-            <Submit className="btn">Сагсанд нэмэх</Submit>
-            <Submit name="buy" value="1">Шууд авах</Submit>
+            <Submit className="btn !rounded-full">Сагсанд нэмэх</Submit>
+            <Submit className="btn btn-primary !rounded-full" name="buy" value="1">Шууд авах</Submit>
           </> : <p className="col-span-2 text-muted">Энэ хувилбар дууссан байна.</p>}
         </ActionForm>
       </div>

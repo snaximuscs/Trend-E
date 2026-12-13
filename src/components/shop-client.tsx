@@ -2,7 +2,7 @@
 import Link from 'next/link'
 import { useEffect, useState, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
-import { ChevronLeft, ChevronRight, Search, ShoppingBag, X } from 'lucide-react'
+import { Search, ShoppingBag, X } from 'lucide-react'
 import { money } from '@/lib/format'
 
 type Hit = { name: string; slug: string; price: number; image: string | null }
@@ -93,12 +93,15 @@ export function Carousel({ slides }: { slides: ReactNode[] }) {
   }, [slides.length, paused])
   if (!slides.length) return null
   return (
-    <div className="relative overflow-hidden rounded-3xl" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}>
+    <div className="relative" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}>
       <div key={i} className="enter">{slides[i % slides.length]}</div>
       {slides.length > 1 && (
-        <div className="absolute right-4 bottom-4 flex gap-2">
-          <button className="btn btn-sm" aria-label="Өмнөх" onClick={() => setI((i - 1 + slides.length) % slides.length)}><ChevronLeft size={16} /></button>
-          <button className="btn btn-sm" aria-label="Дараах" onClick={() => setI((i + 1) % slides.length)}><ChevronRight size={16} /></button>
+        <div className="absolute inset-x-0 bottom-1 z-10 flex justify-center">
+          {slides.map((_, n) => (
+            <button key={n} type="button" className="grid size-7 cursor-pointer place-items-center" aria-label={`${n + 1}-р слайд`} aria-current={n === i % slides.length} onClick={() => setI(n)}>
+              <span className={`block size-2.5 rounded-full bg-white shadow ${n === i % slides.length ? '' : 'opacity-45'}`} />
+            </button>
+          ))}
         </div>
       )}
     </div>

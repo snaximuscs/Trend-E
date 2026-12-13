@@ -30,8 +30,7 @@ export default async function ShopLayout({ children, params }: P & { children: R
   if (store.status !== 'ACTIVE') return <main className="empty"><h1>{store.name}</h1><p>Дэлгүүр түр хаалттай байна.</p></main>
 
   const user = await currentUser()
-  const [categories, cart, announcement] = await Promise.all([
-    db.category.findMany({ where: { storeId: store.id, parentId: null }, orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }] }),
+  const [cart, announcement] = await Promise.all([
     findCart(store.id, await getCookie(`${CART_COOKIE}_${store.id}`), user?.id),
     db.platformSetting.findUnique({ where: { key: 'announcement' } }),
   ])
@@ -39,35 +38,33 @@ export default async function ShopLayout({ children, params }: P & { children: R
   const account = user ? `${b}/account` : `/login?next=${encodeURIComponent(`${b}/account`)}`
 
   return (
-    <div style={{ ['--primary' as string]: hex(store.primaryColor, '#7651e8'), ['--tint' as string]: hex(store.secondaryColor, '#f1ecff') }} className="min-h-screen pb-16 md:pb-0">
+    <div style={{ ['--primary' as string]: hex(store.primaryColor, '#7651e8'), ['--tint' as string]: hex(store.secondaryColor, '#f1ecff') }} className="shop min-h-screen pb-16 md:pb-0">
       {announcement?.value && <p className="bg-primary px-4 py-1.5 text-center text-sm text-white">{announcement.value}</p>}
-      <header className="border-b border-line bg-surface">
-        <div className="wrap flex flex-wrap items-center gap-3 py-3">
-          <Link href={b || '/'} className="flex min-w-0 items-center gap-2 text-xl font-extrabold tracking-tight">
-            {store.logoId ? <img src={`/media/${store.logoId}?thumb=1`} alt="" className="h-9 max-w-28 object-contain" /> : <span className="grid size-9 place-items-center rounded-xl bg-primary text-white"><ShoppingBag size={19} /></span>}
-            <span className="truncate">{store.name}</span>
-          </Link>
-          <details className="relative hidden md:block">
-            <summary className="btn list-none"><LayoutGrid size={17} />Ангилал</summary>
-            <div className="enter absolute top-12 left-0 z-40 w-56 rounded-2xl border border-line bg-surface p-2 shadow-xl">
-              {categories.map((c) => <Link key={c.id} href={`${b}/category/${c.slug}`} className="block rounded-lg p-2 text-sm hover:bg-tint">{c.name}</Link>)}
-              <Link href={`${b}/products`} className="block rounded-lg p-2 text-sm font-semibold hover:bg-tint">Бүх бараа</Link>
+      <header>
+        <div className="wrap">
+          <div className="flex items-center gap-3 border-b border-line py-4">
+            <Link href={b || '/'} className="flex min-w-0 items-center gap-2 text-xl font-extrabold tracking-tight">
+              {store.logoId ? <img src={`/media/${store.logoId}?thumb=1`} alt="" className="h-9 max-w-28 object-contain" /> : <span className="grid size-9 place-items-center rounded-xl bg-primary text-white"><ShoppingBag size={19} /></span>}
+              <span className="truncate">{store.name}</span>
+            </Link>
+            <div className="ml-auto flex items-center gap-1 text-sm text-muted sm:gap-3">
+              <Link className="hidden items-center gap-1.5 px-2 hover:text-primary md:flex" href={account}><UserRound size={19} />Бүртгэл</Link>
+              <Link className="hidden items-center gap-1.5 px-2 hover:text-primary sm:flex" href={`${b}/wishlist`}><Heart size={19} />Хадгалсан</Link>
+              <Drawer count={view?.count ?? 0}>
+                {view?.lines.length ? <>
+                  <CartLines slug={slug} lines={view.lines} />
+                  <div className="mt-auto grid gap-2 border-t border-line pt-3">
+                    <div className="flex justify-between text-lg"><b>Дүн</b><b>{money(view.subtotal)}</b></div>
+                    <Link className="btn btn-primary" href={`${b}/checkout`}>Захиалах</Link>
+                    <Link className="btn" href={`${b}/cart`}>Сагс харах</Link>
+                  </div>
+                </> : <Empty>Таны сагс хоосон байна.</Empty>}
+              </Drawer>
             </div>
-          </details>
-          <div className="order-last w-full md:order-none md:w-auto md:flex-1"><SearchBox slug={slug} base={b} /></div>
-          <div className="ml-auto flex items-center gap-2">
-            <Link className="btn !hidden !px-3 md:!inline-flex" href={account} aria-label="Миний бүртгэл"><UserRound size={20} /></Link>
-            <Link className="btn !hidden !px-3 sm:!inline-flex" href={`${b}/wishlist`} aria-label="Хадгалсан бараа"><Heart size={20} /></Link>
-            <Drawer count={view?.count ?? 0}>
-              {view?.lines.length ? <>
-                <CartLines slug={slug} lines={view.lines} />
-                <div className="mt-auto grid gap-2 border-t border-line pt-3">
-                  <div className="flex justify-between text-lg"><b>Дүн</b><b>{money(view.subtotal)}</b></div>
-                  <Link className="btn btn-primary" href={`${b}/checkout`}>Захиалах</Link>
-                  <Link className="btn" href={`${b}/cart`}>Сагс харах</Link>
-                </div>
-              </> : <Empty>Таны сагс хоосон байна.</Empty>}
-            </Drawer>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-5">
+            <p className="headline">Тренд бараа, таатай үнэ</p>
+            <div className="w-full md:w-96"><SearchBox slug={slug} base={b} /></div>
           </div>
         </div>
       </header>
