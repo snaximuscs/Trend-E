@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { ArrowRight } from 'lucide-react'
+import { ArrowRight, PackageOpen } from 'lucide-react'
 import { db } from '@/lib/db'
 import { base, getStore } from '@/lib/web'
 import { money } from '@/lib/format'
@@ -74,16 +74,23 @@ export default async function Home({ params }: { params: Promise<{ store: string
     <div className="wrap shell">
       <StoreSidebar slug={slug} storeId={store.id} />
       <div className="min-w-0">
-        <Carousel slides={slides} />
-        {band.length > 2 && (
-          <div aria-hidden className="mt-5 -rotate-1 overflow-hidden rounded-xl bg-[var(--lime)] py-2.5 text-[var(--ink)]">
+        {fresh.length > 0 && <Carousel slides={slides} />}
+        {band.length > 2 && fresh.length > 0 && (
+          <div aria-hidden className="mt-4 overflow-hidden rounded-xl bg-[var(--lime)] py-2.5 text-[var(--ink)]">
             <div className="marquee">
               {[...band, ...band].map((name, i) => <span key={i} className="display px-5 text-sm font-bold whitespace-nowrap uppercase">{name} <span className="ml-5 text-primary">✦</span></span>)}
             </div>
           </div>
         )}
         <div className="mt-4 flex gap-2 overflow-x-auto pb-1 lg:hidden">{categories.map((c) => <Link key={c.id} className="chip" href={`${b}/category/${c.slug}`}>{c.name}</Link>)}</div>
-        {!fresh.length && <div className="empty">Удахгүй шинэ бараа нэмэгдэнэ.</div>}
+        {!fresh.length && (
+          <div className="panel grain relative grid place-items-center overflow-hidden px-6 py-16 text-center">
+            <span className="grid size-16 -rotate-6 place-items-center rounded-2xl bg-[var(--lime)] text-[var(--ink)] shadow-[4px_4px_0_var(--primary)]"><PackageOpen size={30} /></span>
+            <h2 className="mt-6 !text-2xl font-extrabold">Удахгүй шинэ бараа нэмэгдэнэ</h2>
+            <p className="mt-2 max-w-md text-muted">Бид дэлгүүрээ бэлдэж байна. Асуух зүйл байвал бидэнтэй холбогдоорой.</p>
+            <Link href={`${b}/contact`} className="pill mt-6">Холбоо барих <ArrowRight size={14} /></Link>
+          </div>
+        )}
 
         {sections.includes('new') && fresh.length > 0 && (
           <section className="mt-10 border-b border-line pb-12">

@@ -38,65 +38,69 @@ export default async function ShopLayout({ children, params }: P & { children: R
   const account = user ? `${b}/account` : `/login?next=${encodeURIComponent(`${b}/account`)}`
 
   return (
-    <div style={{ ['--primary' as string]: hex(store.primaryColor, '#7651e8'), ['--tint' as string]: hex(store.secondaryColor, '#f1ecff') }} className="shop min-h-screen pb-16 md:pb-0">
+    <div style={{ ['--primary' as string]: hex(store.primaryColor, '#7651e8'), ['--tint' as string]: hex(store.secondaryColor, '#f1ecff') }} className="shop flex min-h-dvh flex-col pb-16 md:pb-0">
       {announcement?.value && <p className="bg-primary px-4 py-1.5 text-center text-sm text-white">{announcement.value}</p>}
       <Reveal />
-      <header>
-        <div className="sticky top-0 z-30 border-b border-line/70 bg-[#f6f5fb]/80 backdrop-blur-xl">
-          <div className="wrap flex items-center gap-3 py-3">
-            <Link href={b || '/'} className="display flex min-w-0 items-center gap-2 text-lg font-extrabold">
-              {store.logoId ? <img src={`/media/${store.logoId}?thumb=1`} alt="" className="h-9 max-w-28 object-contain" /> : <span className="grid size-9 -rotate-6 place-items-center rounded-xl bg-primary text-white shadow-[3px_3px_0_var(--ink)] transition-transform duration-300 hover:rotate-0"><ShoppingBag size={19} /></span>}
-              <span className="truncate">{store.name}</span>
-            </Link>
-            <div className="ml-auto flex items-center gap-1 text-sm text-muted sm:gap-3">
-              <Link className="hidden items-center gap-1.5 px-2 hover:text-primary md:flex" href={account}><UserRound size={19} />Бүртгэл</Link>
-              <Link className="hidden items-center gap-1.5 px-2 hover:text-primary sm:flex" href={`${b}/wishlist`}><Heart size={19} />Хадгалсан</Link>
-              <Drawer count={view?.count ?? 0}>
-                {view?.lines.length ? <>
-                  <CartLines slug={slug} lines={view.lines} />
-                  <div className="mt-auto grid gap-2 border-t border-line pt-3">
-                    <div className="flex justify-between text-lg"><b>Дүн</b><b>{money(view.subtotal)}</b></div>
-                    <Link className="btn btn-primary" href={`${b}/checkout`}>Захиалах</Link>
-                    <Link className="btn" href={`${b}/cart`}>Сагс харах</Link>
-                  </div>
-                </> : <Empty>Таны сагс хоосон байна.</Empty>}
-              </Drawer>
-            </div>
+      <header className="sticky top-0 z-30 border-b border-line/70 bg-[#f6f5fb]/85 backdrop-blur-xl">
+        <div className="wrap grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2 py-3 md:grid-cols-[auto_1fr_auto]">
+          <Link href={b || '/'} className="display flex min-w-0 items-center gap-2.5 text-lg font-extrabold">
+            {store.logoId ? <img src={`/media/${store.logoId}?thumb=1`} alt="" className="h-9 max-w-28 object-contain" /> : <span className="grid size-9 shrink-0 -rotate-6 place-items-center rounded-xl bg-primary text-white shadow-[3px_3px_0_var(--ink)] transition-transform duration-300 hover:rotate-0"><ShoppingBag size={18} /></span>}
+            <span className="truncate">{store.name}</span>
+          </Link>
+          <div className="col-span-2 row-start-2 md:col-span-1 md:row-start-auto md:mx-auto md:w-full md:max-w-xl"><SearchBox slug={slug} base={b} /></div>
+          <div className="flex items-center justify-end gap-1">
+            <Link className="hidden h-10 items-center gap-2 rounded-full px-3 text-sm font-semibold text-muted transition-colors hover:bg-surface hover:text-primary md:flex" href={account}><UserRound size={18} /><span className="hidden xl:inline">Бүртгэл</span></Link>
+            <Link className="hidden h-10 items-center gap-2 rounded-full px-3 text-sm font-semibold text-muted transition-colors hover:bg-surface hover:text-primary sm:flex" href={`${b}/wishlist`}><Heart size={18} /><span className="hidden xl:inline">Хадгалсан</span></Link>
+            <Drawer count={view?.count ?? 0}>
+              {view?.lines.length ? <>
+                <CartLines slug={slug} lines={view.lines} />
+                <div className="mt-auto grid gap-2 border-t border-line pt-3">
+                  <div className="flex justify-between text-lg"><b>Дүн</b><b>{money(view.subtotal)}</b></div>
+                  <Link className="btn btn-primary" href={`${b}/checkout`}>Захиалах</Link>
+                  <Link className="btn" href={`${b}/cart`}>Сагс харах</Link>
+                </div>
+              </> : <Empty>Таны сагс хоосон байна.</Empty>}
+            </Drawer>
           </div>
-        </div>
-        <div className="wrap flex flex-wrap items-center justify-between gap-3 pt-6">
-          <p className="headline rise">Тренд бараа, <span className="text-primary">таатай үнэ</span></p>
-          <div className="w-full md:w-96"><SearchBox slug={slug} base={b} /></div>
         </div>
       </header>
 
-      <main className="enter">{children}</main>
+      <main className="enter flex-1">{children}</main>
 
-      <footer className="mt-20 bg-[var(--ink)] text-white/85 [&_a:hover]:text-[var(--lime)] [&_h3]:text-white">
-        <div className="wrap grid gap-8 py-14 text-sm sm:grid-cols-3">
-          <div>
-            <h3 className="display text-2xl font-extrabold">{store.name}</h3>
-            {store.description && <p className="mt-2 opacity-70">{store.description}</p>}
-            {store.address && <p className="mt-2">{store.address}</p>}
-            {store.workingHours && <p>Ажиллах цаг: {store.workingHours}</p>}
+      <footer className="grain relative mt-24 overflow-hidden bg-[var(--ink)] text-white/75 [&_a]:transition-colors [&_a:hover]:text-[var(--lime)]">
+        <div className="wrap relative z-10 grid gap-10 pt-16 pb-10 text-sm md:grid-cols-[1.4fr_1fr_1fr]">
+          <div className="grid content-start gap-3">
+            <p className="display text-3xl leading-tight font-extrabold text-white">Тренд бараа,<br /><span className="text-[var(--lime)]">таатай үнэ.</span></p>
+            {store.description && <p className="max-w-sm opacity-70">{store.description}</p>}
+            <div className="mt-2 flex flex-wrap gap-2">
+              {([['Facebook', store.facebookUrl], ['Instagram', store.instagramUrl], ['TikTok', store.tiktokUrl]] as const)
+                .filter(([, u]) => u?.startsWith('https://'))
+                .map(([n, u]) => <a key={n} href={u!} target="_blank" rel="noopener noreferrer" className="rounded-full border border-white/20 px-4 py-2 font-semibold text-white hover:border-[var(--lime)]">{n} ↗</a>)}
+            </div>
           </div>
-          <div className="grid content-start gap-1.5">
-            <h3>Мэдээлэл</h3>
+          <nav aria-label="Мэдээлэл" className="grid content-start gap-2">
+            <h3 className="mb-1 text-xs font-bold tracking-[0.18em] text-white/40 uppercase">Мэдээлэл</h3>
             <Link href={`${b}/about`}>Бидний тухай</Link>
-            <Link href={`${b}/contact`}>Холбоо барих</Link>
             <Link href={`${b}/faq`}>Түгээмэл асуулт</Link>
             <Link href={`${b}/returns`}>Буцаалтын нөхцөл</Link>
             <Link href={`${b}/privacy`}>Нууцлалын бодлого</Link>
             <Link href={`${b}/terms`}>Үйлчилгээний нөхцөл</Link>
-          </div>
-          <div className="grid content-start gap-1.5">
-            <h3>Холбоо барих</h3>
+          </nav>
+          <div className="grid content-start gap-2">
+            <h3 className="mb-1 text-xs font-bold tracking-[0.18em] text-white/40 uppercase">Холбоо барих</h3>
             {store.phone && <a href={`tel:${store.phone}`}>{store.phone}</a>}
             {store.email && <a href={`mailto:${store.email}`}>{store.email}</a>}
-            {([['Facebook', store.facebookUrl], ['Instagram', store.instagramUrl], ['TikTok', store.tiktokUrl]] as const)
-              .filter(([, u]) => u?.startsWith('https://'))
-              .map(([n, u]) => <a key={n} href={u!} target="_blank" rel="noopener noreferrer">{n}</a>)}
-            <Link href={`${b}/track`}>Захиалга шалгах</Link>
+            {store.address && <p>{store.address}</p>}
+            {store.workingHours && <p>Ажиллах цаг: {store.workingHours}</p>}
+            <Link href={`${b}/contact`}>Холбоо барих хуудас</Link>
+            <Link href={`${b}/track`} className="mt-2 inline-flex w-fit items-center gap-2 rounded-full bg-[var(--lime)] px-4 py-2 font-bold text-[var(--ink)] hover:!bg-white hover:!text-[var(--ink)]">Захиалга шалгах →</Link>
+          </div>
+        </div>
+        <p aria-hidden className="display pointer-events-none relative z-0 -mb-[0.18em] text-center text-[clamp(3rem,13vw,13rem)] leading-none font-extrabold tracking-tighter whitespace-nowrap text-white/[0.06] select-none">{store.name}</p>
+        <div className="relative z-10 border-t border-white/10">
+          <div className="wrap flex flex-wrap justify-between gap-2 py-5 text-xs text-white/45">
+            <span>© {new Date().getFullYear()} {store.name}</span>
+            <span>Trend E-Shop платформ</span>
           </div>
         </div>
       </footer>

@@ -33,27 +33,28 @@ export async function StoreSidebar({ slug, storeId, active }: { slug: string; st
   const price = product && currentPrice(product)
 
   return (
-    <aside className="hidden content-start gap-6 lg:grid">
-      <nav aria-label="Ангилал" className="panel rise py-3">
+    <aside className="hidden content-start gap-5 self-start lg:sticky lg:top-20 lg:grid">
+      <nav aria-label="Ангилал" className="panel rise overflow-hidden pb-2">
+        <p className="border-b border-line px-4 py-3 text-[11px] font-bold tracking-[0.16em] text-muted uppercase">Ангилал</p>
         {categories.map((c) => {
           const Icon = ICONS.find(([re]) => re.test(`${c.slug} ${c.name}`))?.[1] ?? Tag
           return (
             <Link key={c.id} href={`${b}/category/${c.slug}`} aria-current={active === c.slug ? 'page' : undefined} className="side-link">
-              <Icon size={19} strokeWidth={1.7} /><span className="min-w-0 flex-1 truncate">{c.name}</span><ChevronRight size={14} className="opacity-40" />
+              <Icon size={18} strokeWidth={1.7} className="shrink-0" /><span className="min-w-0 flex-1 truncate">{c.name}</span><ChevronRight size={14} className="shrink-0 opacity-30" />
             </Link>
           )
         })}
-        <Link href={`${b}/products`} className="side-link"><LayoutGrid size={19} strokeWidth={1.7} /><span className="flex-1">Бүх бараа</span><ChevronRight size={14} className="opacity-40" /></Link>
+        <Link href={`${b}/products`} className="side-link mt-1 border-t border-line !font-bold text-primary"><LayoutGrid size={18} strokeWidth={1.7} className="shrink-0" /><span className="flex-1">Бүх бараа</span><ChevronRight size={14} className="shrink-0 opacity-30" /></Link>
       </nav>
 
       {banner && (
-        <Link href={banner.link?.startsWith('/') ? b + banner.link : `${b}/products`} className="relative flex min-h-[420px] flex-col justify-end overflow-hidden rounded-2xl bg-[#23213a] p-5 text-center text-white">
+        <Link href={banner.link?.startsWith('/') ? b + banner.link : `${b}/products`} className="relative flex min-h-[340px] flex-col justify-end overflow-hidden rounded-2xl bg-[#23213a] p-5 text-center text-white">
           {banner.mediaId && <img src={`/media/${banner.mediaId}`} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />}
           <span className="relative rounded-xl bg-black/45 p-3"><b className="block text-lg">{banner.title}</b>{banner.subtitle && <span className="text-sm">{banner.subtitle}</span>}</span>
         </Link>
       )}
       {product && price && (
-        <Link href={`${b}/product/${product.slug}`} className="grain lift group relative flex min-h-[420px] flex-col items-center overflow-hidden rounded-[1.4rem] p-5 text-center text-white" style={{ background: 'radial-gradient(120% 70% at 50% 110%,#7651e8 0%,transparent 60%),radial-gradient(60% 40% at 90% 0%,#ff5fa2 0%,transparent 70%),#14121f' }}>
+        <Link href={`${b}/product/${product.slug}`} className="grain lift group relative flex min-h-[340px] flex-col items-center overflow-hidden rounded-[1.4rem] p-5 text-center text-white" style={{ background: 'radial-gradient(120% 70% at 50% 110%,#7651e8 0%,transparent 60%),radial-gradient(60% 40% at 90% 0%,#ff5fa2 0%,transparent 70%),#14121f' }}>
           <span className="relative z-10 rounded-full bg-[var(--lime)] px-3 py-1 text-[0.65rem] font-bold tracking-[0.2em] text-[var(--ink)] uppercase">Онцлох санал</span>
           {product.images[0] && <span className="my-auto grid aspect-square w-full place-items-center overflow-hidden rounded-full bg-white p-4"><img src={`/media/${product.images[0].mediaId}?thumb=1`} alt="" loading="lazy" className="max-h-full object-contain transition-transform duration-300 group-hover:scale-105" /></span>}
           <span className="font-semibold">{product.name}</span>
