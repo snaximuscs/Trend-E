@@ -60,7 +60,8 @@ export async function activatePlan(actor: Actor, storeId: string, planKey: strin
   const data = { planId: plan.id, cycle, status: 'ACTIVE', endsAt }
   await db.$transaction(async (tx) => {
     await tx.subscription.upsert({ where: { storeId }, create: { storeId, ...data }, update: data })
-    if (amount > 0) {
+    const requested = await tx.billingInvoice.findFirst({ where: { storeId, planKey, cycle, status: 'OPEN' } })
+    if (amount > 0 && !requested) {
       await tx.billingInvoice.create({
         data: { storeId, planKey, cycle, amount, number: `INV-${Date.now().toString(36).toUpperCase()}-${storeId.slice(-4)}` },
       })

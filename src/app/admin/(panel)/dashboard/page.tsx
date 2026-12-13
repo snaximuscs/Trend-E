@@ -12,8 +12,9 @@ export default async function Dashboard() {
   const ctx = await requireAdmin('dashboard.view')
   const storeId = ctx.storeId
   const full = ctx.can('analytics.view')
+  const period = (k: string) => { const r = rangeFor(k); return report(storeId, r.from, r.to) }
   const [today, yesterday, week, month, all, recent, low, counts] = await Promise.all([
-    ...(['today', 'yesterday', '7d', 'month'] as const).map((k) => { const r = rangeFor(k); return report(storeId, r.from, r.to) }),
+    period('today'), period('yesterday'), period('7d'), period('month'),
     report(storeId, new Date(0), new Date()),
     db.order.findMany({ where: { storeId }, orderBy: { createdAt: 'desc' }, take: 8 }),
     lowStock(storeId, 8),
@@ -24,7 +25,7 @@ export default async function Dashboard() {
       db.customer.count({ where: { storeId } }),
       db.inventory.aggregate({ where: { storeId }, _sum: { quantity: true } }),
     ]),
-  ] as const)
+  ])
   const [pending, confirmed, waiting, customers, stock] = counts
   const stats: [string, string][] = [
     ...(full ? [
