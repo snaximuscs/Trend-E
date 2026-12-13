@@ -1,8 +1,6 @@
 import { dateTime } from '@/lib/format'
 import { Empty, Pager } from './ui'
 
-type Row = { id: string; createdAt: Date; actorName?: string | null; action: string; entity: string | null; detail: unknown; ip: string | null }
-
 export function LogTable({ rows, page, total, path }: { rows: Record<string, any>[]; page: number; total: number; path: string }) {
   return (
     <>
