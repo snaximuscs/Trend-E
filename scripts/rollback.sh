@@ -8,4 +8,4 @@ as_app ln -sfn "$TARGET" "$BASE/current.new" && as_app mv -T "$BASE/current.new"
 as_app pm2 startOrReload "$BASE/current/deploy/pm2/ecosystem.config.cjs" --update-env
 as_app pm2 save
 echo "Буцаалаа: $TARGET"
-"$TARGET/scripts/healthcheck.sh"
+bash "$TARGET/scripts/healthcheck.sh"

@@ -14,7 +14,7 @@ chown -R "$APP_USER:$APP_GROUP" "$REL"
 as_app ln -s "$ENV_FILE" "$REL/.env"
 
 as_app bash -c "cd '$REL' && npm ci && npm run build"
-[ -z "$PREV" ] || "$REL/scripts/backup.sh"
+[ -z "$PREV" ] || bash "$REL/scripts/backup.sh"
 # only additive "migrate deploy": never "db push" or "migrate reset" on a live database
 as_app bash -c "cd '$REL' && npx prisma migrate deploy && npm run db:init"
 
@@ -22,7 +22,7 @@ switch() { as_app ln -sfn "$1" "$BASE/current.new" && as_app mv -T "$BASE/curren
 reload() { as_app pm2 startOrReload "$BASE/current/deploy/pm2/ecosystem.config.cjs" --update-env && as_app pm2 save; }
 
 switch "$REL"; reload
-if ! "$REL/scripts/healthcheck.sh"; then
+if ! bash "$REL/scripts/healthcheck.sh"; then
   echo "Шинэ хувилбар эрүүл биш байна." >&2
   if [ -n "$PREV" ]; then switch "$PREV"; reload; echo "Өмнөх хувилбар руу буцаалаа (өгөгдлийн сангийн миграци буцаагдахгүй)." >&2; fi
   exit 1
