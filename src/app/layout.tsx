@@ -2,8 +2,8 @@ import './globals.css'
 import type { Metadata, Viewport } from 'next'
 import { Manrope, Unbounded } from 'next/font/google'
 
-const display = Unbounded({ subsets: ['latin', 'cyrillic'], variable: '--font-display', display: 'swap', weight: ['500', '700', '800'] })
-const body = Manrope({ subsets: ['latin', 'cyrillic'], variable: '--font-body', display: 'swap' })
+const display = Unbounded({ subsets: ['latin', 'cyrillic', 'cyrillic-ext'], variable: '--font-display', display: 'swap', weight: ['500', '700', '800'] })
+const body = Manrope({ subsets: ['latin', 'cyrillic', 'cyrillic-ext'], variable: '--font-body', display: 'swap' })
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.APP_URL || 'http://localhost:3000'),
