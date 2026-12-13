@@ -1,0 +1,119 @@
+// QPay merchant V2. Endpoints and request fields follow developer.qpay.mn; response field names were not
+// published on the pages available while writing this, so verify them in the sandbox before going live.
+// Every unexpected shape fails closed: an order is only paid after /payment/check reports PAID rows.
+import { db, transaction } from '@/lib/db'
+import { env } from '@/lib/env'
+import { AppError, notFound } from '@/lib/errors'
+import { decrypt, randomToken } from '@/lib/crypto'
+import { recordPayment } from './service'
+
+export type QPayCreds = { username: string; password: string; invoiceCode: string; baseUrl: string }
+
+/** Store's own credentials; the platform env credentials apply to the default store only. */
+export async function qpayCreds(storeId: string): Promise<QPayCreds | null> {
+  const [p, store] = await Promise.all([
+    db.paymentProvider.findUnique({ where: { storeId_key: { storeId, key: 'QPAY' } } }),
+    db.store.findUniqueOrThrow({ where: { id: storeId } }),
+  ])
+  if (!p?.enabled) return null
+  const fallback = env.qpay()
+  if (p.secret) return { baseUrl: fallback.baseUrl, ...JSON.parse(decrypt(p.secret)) }
+  if (store.slug === env.defaultStore && fallback.enabled && fallback.username && fallback.invoiceCode) return fallback
+  return null
+}
+
+const tokens = new Map<string, { value: string; until: number }>()
+
+async function call<T>(c: QPayCreds, path: string, body: unknown, retried = false): Promise<T> {
+  let t = tokens.get(c.username)
+  if (!t || t.until < Date.now()) {
+    const res = await fetch(`${c.baseUrl}/auth/token`, {
+      method: 'POST', signal: AbortSignal.timeout(15_000),
+      headers: { authorization: `Basic ${Buffer.from(`${c.username}:${c.password}`).toString('base64')}` },
+    })
+    const json = (await res.json().catch(() => ({}))) as { access_token?: string }
+    if (!res.ok || !json.access_token) throw new AppError('QPay нэвтрэлт амжилтгүй. Тохиргоогоо шалгана уу.', 502)
+    t = { value: json.access_token, until: Date.now() + 10 * 60_000 }
+    tokens.set(c.username, t)
+  }
+  const res = await fetch(`${c.baseUrl}${path}`, {
+    method: 'POST', signal: AbortSignal.timeout(15_000),
+    headers: { authorization: `Bearer ${t.value}`, 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+  if ((res.status === 401 || res.status === 403) && !retried) {
+    tokens.delete(c.username)
+    return call(c, path, body, true)
+  }
+  if (!res.ok) throw new AppError(`QPay алдаа буцаалаа (${res.status}).`, 502)
+  return res.json() as Promise<T>
+}
+
+export async function createInvoice(storeId: string, orderId: string) {
+  const o = await db.order.findFirst({ where: { id: orderId, storeId } })
+  if (!o) throw notFound('Захиалга')
+  const due = o.total - o.paid
+  if (due <= 0 || ['CANCELLED', 'RETURNED'].includes(o.status)) throw new AppError('Төлөх дүн алга.')
+  const open = await db.providerInvoice.findFirst({ where: { orderId, status: 'OPEN', amount: due, expiresAt: { gt: new Date() } } })
+  if (open) return open
+  const c = await qpayCreds(storeId)
+  if (!c) throw new AppError('QPay тохируулаагүй байна.')
+  const callback = randomToken(24)
+  const r = await call<{ invoice_id?: string; qr_image?: string; urls?: { name: string; link: string }[] }>(c, '/invoice', {
+    invoice_code: c.invoiceCode, sender_invoice_no: `${o.number}-${callback.slice(0, 6)}`, invoice_receiver_code: o.phone,
+    invoice_description: o.number, amount: due, callback_url: `${env.appUrl}/api/v1/payments/qpay/callback/${callback}`,
+  })
+  if (!r.invoice_id) throw new AppError('QPay нэхэмжлэх үүсгэж чадсангүй.', 502)
+  return db.providerInvoice.create({
+    data: {
+      storeId, orderId, provider: 'QPAY', externalId: r.invoice_id, amount: due, callback,
+      qrImage: r.qr_image, links: JSON.stringify((r.urls ?? []).map((u) => ({ name: u.name, link: u.link }))),
+      expiresAt: new Date(Date.now() + 3600_000),
+    },
+  })
+}
+
+type Check = { rows?: { payment_id: string; payment_status: string; payment_amount: string | number; payment_currency?: string }[] }
+
+/** Asks QPay itself what was paid. Used by the callback, the "check" button and reconciliation. */
+export async function checkInvoice(invoiceId: string) {
+  const inv = await db.providerInvoice.findUnique({ where: { id: invoiceId } })
+  if (!inv || inv.status === 'PAID') return inv?.status === 'PAID'
+  const c = await qpayCreds(inv.storeId)
+  if (!c) return false
+  try {
+    const r = await call<Check>(c, '/payment/check', { object_type: 'INVOICE', object_id: inv.externalId, offset: { page_number: 1, page_limit: 100 } })
+    const paid = (r.rows ?? []).filter((x) => x.payment_status === 'PAID' && (x.payment_currency ?? 'MNT') === 'MNT')
+    let settled = 0
+    await transaction(async (tx) => {
+      settled = 0
+      const actor = { name: 'QPay' }
+      for (const row of paid) {
+        const amount = Math.floor(Number(row.payment_amount))
+        if (!row.payment_id || !(amount > 0)) continue
+        const order = await tx.order.findFirstOrThrow({ where: { id: inv.orderId, storeId: inv.storeId } })
+        const key = `qpay:${row.payment_id}`
+        const seen = await tx.payment.findUnique({ where: { storeId_idempotencyKey: { storeId: inv.storeId, idempotencyKey: key } } })
+        settled += amount
+        if (seen) continue
+        const apply = Math.min(amount, order.total - order.paid)
+        if (apply > 0 && !['CANCELLED', 'RETURNED'].includes(order.status)) {
+          await recordPayment(inv.storeId, inv.orderId, actor, { type: 'PAYMENT', method: 'QPAY', amount: apply, reference: row.payment_id, idempotencyKey: key }, tx)
+        }
+      }
+      if (settled >= inv.amount) await tx.providerInvoice.update({ where: { id: inv.id }, data: { status: 'PAID', lastError: null } })
+    })
+    return settled >= inv.amount
+  } catch (e) {
+    await db.providerInvoice.update({ where: { id: inv.id }, data: { lastError: (e as Error).message.slice(0, 500) } })
+    throw e
+  }
+}
+
+export async function reconcile() {
+  const open = await db.providerInvoice.findMany({ where: { status: 'OPEN', createdAt: { gt: new Date(Date.now() - 3 * 86400_000) } }, take: 50 })
+  for (const i of open) {
+    const paid = await checkInvoice(i.id).catch(() => false)
+    if (!paid && i.expiresAt < new Date(Date.now() - 86400_000)) await db.providerInvoice.update({ where: { id: i.id }, data: { status: 'EXPIRED' } })
+  }
+}
