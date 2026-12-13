@@ -1,0 +1,18 @@
+# Alternative to PM2 (use one, not both). Replace APP_USER and BASE, copy to /etc/systemd/system/.
+[Unit]
+Description=Trend E-Shop web
+After=network.target mariadb.service
+
+[Service]
+User=APP_USER
+WorkingDirectory=BASE/current
+Environment=NODE_ENV=production TZ=Asia/Ulaanbaatar
+ExecStart=/usr/bin/node node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3000
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+
+[Install]
+WantedBy=multi-user.target

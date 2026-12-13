@@ -23,6 +23,7 @@ const STORE = '/store/:slug([a-z0-9-]{2,80})'
 
 const config: NextConfig = {
   poweredByHeader: false,
+  agentRules: false,
   serverExternalPackages: ['@node-rs/argon2', 'sharp', 'bullmq', 'ioredis', 'exceljs', '@prisma/client'],
   experimental: {
     serverActions: {

@@ -11,3 +11,5 @@ next-env.d.ts
 *.zip
 *.log
 /test-results/
+.claude/
+AGENTS.md
