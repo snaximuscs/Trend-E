@@ -1,0 +1,12 @@
+# Decisions and deviations from the specification
+- **Not used:** shadcn/ui, Motion, TanStack Query/Table, React Hook Form. Server Components, Server Actions, a few CSS component classes and CSS transitions cover the same needs with fewer dependencies.
+- **Text:** status and method labels are in `src/locales/mn.ts`; most page text is inline Mongolian. Adding English means extracting it first.
+- **Integer money** in whole tugrik.
+- **CSP** allows inline scripts (Next.js bootstrap without per-request nonces).
+- **Reports** aggregate in application memory; fine for thousands of orders, move to SQL aggregation for much larger stores.
+- **Storage** is local disk only; no S3 driver.
+- **SQLite for tests** because no MariaDB was available on the development machine.
+- **Sessions** are database rows with HMAC-hashed tokens, so they can be revoked.
+- **Superadmin support** is an explicit, logged store membership, not impersonation.
+- **Simple lists** (brands, coupons, zones…) share one validated engine (`modules/resources.ts`).
+- **Routing** uses `next.config` rewrites: a proxy rewrite was re-entered when the server listens on 127.0.0.1.
