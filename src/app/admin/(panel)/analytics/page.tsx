@@ -28,7 +28,7 @@ export default async function Analytics({ searchParams }: { searchParams: Promis
         <form className="flex flex-wrap items-end gap-2"><input className="input !w-40" type="date" name="from" defaultValue={s.from} required aria-label="Эхлэх" /><input className="input !w-40" type="date" name="to" defaultValue={s.to} required aria-label="Дуусах" /><button className="btn">Харах</button></form>
       </div>
       <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">{stats.map(([k, v]) => <div key={k} className="card !p-3"><dt className="text-xs text-muted">{k}</dt><dd className="text-lg font-bold">{v}</dd></div>)}</dl>
-      {d.profit !== null && d.profitCoverage < 1 && <p className="mt-2 text-xs text-muted">Ашгийг зөвхөн өртөг оруулсан барааны мөрүүдээр тооцов.</p>}
+      {d.profit !== null && d.profitCoverage < 100 && <p className="mt-2 text-xs text-muted">Ашгийг зөвхөн өртөг оруулсан барааны мөрүүдээр тооцов.</p>}
       <div className="mt-4 grid gap-4 xl:grid-cols-2">
         <ChartCard title="Борлуулалт өдрөөр" type="area" data={d.daily} />
         <ChartCard title="Захиалгын тоо өдрөөр" data={d.dailyOrders} />

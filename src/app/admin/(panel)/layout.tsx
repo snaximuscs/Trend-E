@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { base, requireAdmin } from '@/lib/web'
 import type { Permission } from '@/lib/permissions'
+import { getSetting } from '@/modules/platform/service'
 import { subscriptionState } from '@/modules/subscriptions/service'
 import { logoutAction } from '@/app/auth-actions'
 import { switchStore } from './actions'
@@ -24,7 +25,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const nav: NavGroup[] = NAV
     .map((g) => ({ title: g.title, items: g.items.filter(([, , p]) => ctx.can(p)).map(([h, l]) => [h, l] as [string, string]) }))
     .filter((g) => g.items.length)
-  const { state } = await subscriptionState(ctx.storeId)
+  const [{ state }, announcement] = await Promise.all([subscriptionState(ctx.storeId), getSetting('announcement')])
   return (
     <Shell
       nav={nav}
@@ -47,6 +48,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         <form action={logoutAction}><button className="btn btn-sm">Гарах</button></form>
       </>}
     >
+      {announcement && <p className="card mb-4 bg-tint text-sm">{announcement}</p>}
       {state !== 'OK' && <p role="alert" className="card mb-4 !border-bad text-sm text-bad">{state === 'GRACE' ? 'Багцын хугацаа дууссан, хөнгөлөлтийн хоногт байна.' : 'Багцын хугацаа дууссан. Мэдээлэл хадгалагдсан, харах боломжтой; шинэ захиалга авахгүй.'}</p>}
       {children}
     </Shell>
