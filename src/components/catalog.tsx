@@ -23,17 +23,17 @@ export async function ProductGrid({ slug, products }: { slug: string; products: 
   const liked = new Set(user ? (await db.wishlistItem.findMany({ where: { userId: user.id, productId: { in: products.map((p) => p.id) } } })).map((w) => w.productId) : [])
   return (
     <div className="grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-3 xl:grid-cols-4">
-      {products.map((p) => {
+      {products.map((p, i) => {
         const { price, original } = currentPrice(p)
         const stock = p.variants.reduce((a, v) => a + v.inventory.reduce((s, x) => s + Math.max(0, x.quantity), 0), 0)
         const only = p.variants.length === 1 && !p.variants[0].color && !p.variants[0].size && !p.variants[0].option
         const href = `${base(slug)}/product/${p.slug}`
         return (
-          <article key={p.id} className="group relative flex min-w-0 flex-col items-center text-center">
+          <article key={p.id} data-reveal style={{ ['--d' as string]: `${(i % 4) * 70}ms` }} className="group relative flex min-w-0 flex-col items-center text-center">
             <Link href={href} className="flex w-full flex-1 flex-col items-center">
               {/* white stage keeps product photos with white backgrounds clean in every theme */}
-              <span className="relative grid aspect-square w-full max-w-44 place-items-center overflow-hidden rounded-2xl bg-white p-3 text-[#191927] transition-shadow duration-200 group-hover:shadow-lg">
-                {p.images[0] ? <img src={`/media/${p.images[0].mediaId}?thumb=1`} alt={p.name} loading="lazy" className="max-h-full max-w-full object-contain transition-transform duration-300 group-hover:scale-105" /> : <span className="text-sm opacity-60">Зураг байхгүй</span>}
+              <span className="relative grid aspect-square w-full max-w-44 place-items-center overflow-hidden rounded-[1.4rem] bg-white p-3 text-[#191927] shadow-[0_1px_0_rgb(20_18_31/.04)] transition-[transform,box-shadow] duration-500 ease-[var(--ease)] group-hover:-translate-y-1.5 group-hover:shadow-[0_22px_40px_-18px_rgb(20_18_31/.35)]">
+                {p.images[0] ? <img src={`/media/${p.images[0].mediaId}?thumb=1`} alt={p.name} loading="lazy" className="max-h-full max-w-full object-contain transition-transform duration-700 ease-[var(--ease)] group-hover:scale-110" /> : <span className="text-sm opacity-60">Зураг байхгүй</span>}
                 {price < original && <span className="absolute top-2 left-2 rounded-full bg-[#c22f34] px-2 py-0.5 text-xs font-bold text-white">-{Math.round((1 - price / original) * 100)}%</span>}
               </span>
               <span className="mt-3 line-clamp-2 min-h-10 max-w-44 text-sm break-words text-muted">{p.name}</span>
@@ -49,7 +49,7 @@ export async function ProductGrid({ slug, products }: { slug: string; products: 
                   </ActionForm>
                 ) : <Link href={href} className="pill">Сонгох</Link>}
               <ActionForm action={toggleWishlist.bind(null, slug, p.id)}>
-                <Submit className="grid size-7 cursor-pointer place-items-center rounded-full text-[#e8a200]" label="Хадгалах"><Heart size={17} fill={liked.has(p.id) ? 'currentColor' : 'none'} /></Submit>
+                <Submit className="grid size-9 cursor-pointer place-items-center rounded-full text-[#e8a200] transition-transform duration-300 ease-[var(--spring)] hover:scale-125 active:scale-90" label="Хадгалах"><Heart size={17} fill={liked.has(p.id) ? 'currentColor' : 'none'} /></Submit>
               </ActionForm>
             </div>
           </article>

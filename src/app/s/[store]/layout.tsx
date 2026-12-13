@@ -5,7 +5,7 @@ import { db } from '@/lib/db'
 import { base, CART_COOKIE, currentUser, getCookie, getStore } from '@/lib/web'
 import { money } from '@/lib/format'
 import { cartView, findCart } from '@/modules/cart/service'
-import { Drawer, SearchBox } from '@/components/shop-client'
+import { Drawer, Reveal, SearchBox } from '@/components/shop-client'
 import { CartLines } from '@/components/cart-lines'
 import { Empty } from '@/components/ui'
 
@@ -40,11 +40,12 @@ export default async function ShopLayout({ children, params }: P & { children: R
   return (
     <div style={{ ['--primary' as string]: hex(store.primaryColor, '#7651e8'), ['--tint' as string]: hex(store.secondaryColor, '#f1ecff') }} className="shop min-h-screen pb-16 md:pb-0">
       {announcement?.value && <p className="bg-primary px-4 py-1.5 text-center text-sm text-white">{announcement.value}</p>}
+      <Reveal />
       <header>
-        <div className="wrap">
-          <div className="flex items-center gap-3 border-b border-line py-4">
-            <Link href={b || '/'} className="flex min-w-0 items-center gap-2 text-xl font-extrabold tracking-tight">
-              {store.logoId ? <img src={`/media/${store.logoId}?thumb=1`} alt="" className="h-9 max-w-28 object-contain" /> : <span className="grid size-9 place-items-center rounded-xl bg-primary text-white"><ShoppingBag size={19} /></span>}
+        <div className="sticky top-0 z-30 border-b border-line/70 bg-[#f6f5fb]/80 backdrop-blur-xl">
+          <div className="wrap flex items-center gap-3 py-3">
+            <Link href={b || '/'} className="display flex min-w-0 items-center gap-2 text-lg font-extrabold">
+              {store.logoId ? <img src={`/media/${store.logoId}?thumb=1`} alt="" className="h-9 max-w-28 object-contain" /> : <span className="grid size-9 -rotate-6 place-items-center rounded-xl bg-primary text-white shadow-[3px_3px_0_var(--ink)] transition-transform duration-300 hover:rotate-0"><ShoppingBag size={19} /></span>}
               <span className="truncate">{store.name}</span>
             </Link>
             <div className="ml-auto flex items-center gap-1 text-sm text-muted sm:gap-3">
@@ -62,20 +63,20 @@ export default async function ShopLayout({ children, params }: P & { children: R
               </Drawer>
             </div>
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-5">
-            <p className="headline">Тренд бараа, таатай үнэ</p>
-            <div className="w-full md:w-96"><SearchBox slug={slug} base={b} /></div>
-          </div>
+        </div>
+        <div className="wrap flex flex-wrap items-center justify-between gap-3 pt-6">
+          <p className="headline rise">Тренд бараа, <span className="text-primary">таатай үнэ</span></p>
+          <div className="w-full md:w-96"><SearchBox slug={slug} base={b} /></div>
         </div>
       </header>
 
       <main className="enter">{children}</main>
 
-      <footer className="mt-14 border-t border-line bg-surface">
-        <div className="wrap grid gap-6 py-10 text-sm sm:grid-cols-3">
+      <footer className="mt-20 bg-[var(--ink)] text-white/85 [&_a:hover]:text-[var(--lime)] [&_h3]:text-white">
+        <div className="wrap grid gap-8 py-14 text-sm sm:grid-cols-3">
           <div>
-            <h3>{store.name}</h3>
-            {store.description && <p className="mt-2 text-muted">{store.description}</p>}
+            <h3 className="display text-2xl font-extrabold">{store.name}</h3>
+            {store.description && <p className="mt-2 opacity-70">{store.description}</p>}
             {store.address && <p className="mt-2">{store.address}</p>}
             {store.workingHours && <p>Ажиллах цаг: {store.workingHours}</p>}
           </div>

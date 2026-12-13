@@ -1,7 +1,7 @@
 'use client'
 import Link from 'next/link'
 import { useEffect, useState, type ReactNode } from 'react'
-import { useRouter } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 import { Search, ShoppingBag, X } from 'lucide-react'
 import { money } from '@/lib/format'
 
@@ -94,12 +94,12 @@ export function Carousel({ slides }: { slides: ReactNode[] }) {
   if (!slides.length) return null
   return (
     <div className="relative" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}>
-      <div key={i} className="enter">{slides[i % slides.length]}</div>
+      <div key={i} className="rise">{slides[i % slides.length]}</div>
       {slides.length > 1 && (
         <div className="absolute inset-x-0 bottom-1 z-10 flex justify-center">
           {slides.map((_, n) => (
             <button key={n} type="button" className="grid size-7 cursor-pointer place-items-center" aria-label={`${n + 1}-р слайд`} aria-current={n === i % slides.length} onClick={() => setI(n)}>
-              <span className={`block size-2.5 rounded-full bg-white shadow ${n === i % slides.length ? '' : 'opacity-45'}`} />
+              <span className={`block h-2.5 rounded-full bg-white shadow transition-all duration-500 ease-[var(--ease)] ${n === i % slides.length ? 'w-7' : 'w-2.5 opacity-45'}`} />
             </button>
           ))}
         </div>
@@ -134,4 +134,23 @@ export function RecentlyViewed({ slug, base, current }: { slug: string; base: st
       </div>
     </section>
   )
+}
+
+/** Adds `is-in` to [data-reveal] elements as they scroll into view. */
+export function Reveal() {
+  const path = usePathname()
+  useEffect(() => {
+    const items = [...document.querySelectorAll<HTMLElement>('[data-reveal]:not(.is-in)')]
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || !('IntersectionObserver' in window)) {
+      items.forEach((el) => el.classList.add('is-in'))
+      return
+    }
+    const io = new IntersectionObserver((entries) => {
+      for (const e of entries) if (e.isIntersecting) { e.target.classList.add('is-in'); io.unobserve(e.target) }
+    }, { rootMargin: '0px 0px -8% 0px' })
+    items.forEach((el) => io.observe(el))
+    document.documentElement.classList.add('js-reveal')
+    return () => io.disconnect()
+  }, [path])
+  return null
 }
