@@ -42,7 +42,11 @@ export default async function Dashboard() {
     <>
       <PageHead title="Хяналтын самбар"><Link className="btn" href="/admin/analytics">Дэлгэрэнгүй тайлан</Link></PageHead>
       <dl className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
-        {stats.map(([k, v]) => <div key={k} className="card !p-3"><dt className="text-xs text-muted">{k}</dt><dd className="mt-1 text-lg font-bold break-words">{v}</dd></div>)}
+        {stats.map(([k, v], i) => (
+          <div key={k} data-i={i} className={`stat rise ${i === 0 ? 'stat-hero' : i === 1 ? 'stat-lime' : ''}`} style={{ animationDelay: `${i * 45}ms` }}>
+            <dt className="text-[11px] font-bold tracking-wider text-muted uppercase">{k}</dt><dd className={`mt-2 break-words ${/\d/.test(v) ? 'text-xl' : 'text-sm'}`}>{v}</dd>
+          </div>
+        ))}
       </dl>
       {full && (
         <div className="mt-4 grid gap-4 xl:grid-cols-2">

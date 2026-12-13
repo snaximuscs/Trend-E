@@ -111,12 +111,32 @@
   /* scroll reveal: only hidden once the script has marked the page, so no-JS visitors see everything */
   .js-reveal [data-reveal] { opacity: 0; transform: translateY(28px); transition: opacity .8s var(--ease), transform .8s var(--ease); transition-delay: var(--d, 0ms); }
   .js-reveal [data-reveal].is-in { opacity: 1; transform: none; }
+  /* admin: same brand as the shop, denser */
+  .admin { background: var(--bg); }
+  .admin h1 { font-family: var(--font-display), sans-serif; font-size: clamp(1.35rem, 2.6vw, 1.85rem); font-weight: 800; letter-spacing: -0.025em; }
+  .admin h2, .admin h3 { font-family: var(--font-display), sans-serif; font-weight: 700; letter-spacing: -0.015em; }
+  .admin .card { border-color: transparent; border-radius: 1.25rem; box-shadow: 0 1px 0 rgb(20 18 31 / .04), 0 10px 30px -16px rgb(20 18 31 / .2); transition: box-shadow .4s var(--ease); }
+  .dark .admin .card { border-color: var(--line); box-shadow: none; }
+  .admin .table th { text-transform: uppercase; letter-spacing: .08em; font-size: .68rem; }
+  .admin .table tbody tr { transition: background-color .2s var(--ease); }
+  .admin .btn { border-radius: .8rem; }
+  .admin .btn-primary { box-shadow: 0 8px 20px -10px var(--primary); }
+  .admin .btn-primary:hover { transform: translateY(-1px); filter: none; background: color-mix(in srgb, var(--primary) 88%, #000); }
+  .admin .input:focus { box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary) 16%, transparent); }
+  .stat { position: relative; overflow: hidden; border-radius: 1.25rem; padding: 1rem 1.1rem; background: var(--surface); box-shadow: 0 1px 0 rgb(20 18 31 / .04), 0 10px 30px -16px rgb(20 18 31 / .2); transition: transform .45s var(--ease), box-shadow .45s var(--ease); }
+  .stat:hover { transform: translateY(-4px); box-shadow: 0 22px 40px -18px rgb(20 18 31 / .35); }
+  .stat dd { font-family: var(--font-display), sans-serif; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .stat-hero { background: radial-gradient(80% 120% at 100% 0%, #7651e8 0%, transparent 60%), var(--ink); color: #fff; }
+  .stat-hero dt { color: var(--lime) !important; }
+  .stat-lime { background: var(--lime); color: var(--ink); }
+  .stat-lime dt { color: color-mix(in srgb, var(--ink) 65%, transparent) !important; }
   .enter { animation: enter .22s ease-out; }
   .drawer { animation: slide .45s var(--ease); }
 }
 
 @keyframes pulse { 50% { opacity: .45; } }
 @keyframes enter { from { opacity: 0; transform: translateY(10px); } }
+@keyframes pop { from { transform: scale(.3); } }
 @keyframes marquee { to { transform: translateX(-50%); } }
 @keyframes float { 50% { transform: translateY(-10px) rotate(-2deg); } }
 @keyframes slide { from { transform: translateX(100%); } }
