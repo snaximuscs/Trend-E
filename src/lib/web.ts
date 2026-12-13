@@ -27,6 +27,8 @@ export async function setCookie(name: string, value: string, maxAge: number) {
   ;(await cookies()).set(name, value, { httpOnly: true, sameSite: 'lax', secure: env.appUrl.startsWith('https:'), path: '/', maxAge })
 }
 export const getCookie = async (name: string) => (await cookies()).get(name)?.value
+/** Storefront colour scheme; dark unless the visitor switched to light. */
+export const shopDark = async () => (await getCookie('theme')) !== 'light'
 
 export const currentUser = cache(async () => sessionUser(await getCookie(SESSION_COOKIE)))
 

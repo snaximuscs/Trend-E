@@ -17,7 +17,10 @@
   --lime: #d4ff3a;
   --ease: cubic-bezier(.22, 1, .36, 1);
   --spring: cubic-bezier(.34, 1.56, .64, 1);
+  --shop: #f6f5fb;
+  --shop-glass: rgb(246 245 251 / .85);
 }
+.shop:not(.dark) { --tint: var(--tint-light, #f1ecff); }
 .dark {
   --bg: #111118;
   --surface: #1a1a24;
@@ -28,6 +31,8 @@
   --ok: #4fd397;
   --warn: #f2b655;
   --bad: #ff7b7f;
+  --shop: #0e0d15;
+  --shop-glass: rgb(14 13 21 / .8);
 }
 
 @theme inline {
@@ -84,9 +89,11 @@
   .chip-on { background: var(--primary); border-color: var(--primary); color: #fff; }
   .skeleton { background: var(--line); border-radius: .7rem; animation: pulse 1.2s ease-in-out infinite; }
   /* storefront: soft white panels on a pale grey page */
-  .shop { background: #f6f5fb; }
+  .shop { background: var(--shop); color: var(--text); }
   .display, .shop h1, .shop h2 { font-family: var(--font-display), var(--font-body), sans-serif; letter-spacing: -0.02em; }
-  .dark .shop { background: var(--bg); }
+  .dark .panel, .shop.dark .panel { box-shadow: 0 0 0 1px var(--line), 0 18px 40px -20px rgb(0 0 0 / .6); }
+  .dark .pill:not(.pill-lime) { background: var(--primary); }
+  .dark .pill:not(.pill-lime):hover { background: #fff; color: var(--ink); }
   .shell { display: grid; gap: 2rem; padding-block: 1.5rem; }
   @media (width >= 64rem) { .shell { grid-template-columns: 232px minmax(0, 1fr); gap: 1.75rem; } }
   .panel { background: var(--surface); border-radius: 1.25rem; box-shadow: 0 1px 0 rgb(20 18 31 / .04), 0 12px 32px -14px rgb(20 18 31 / .18); }

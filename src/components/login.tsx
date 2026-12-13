@@ -4,17 +4,21 @@ import { ShoppingBag } from 'lucide-react'
 import { loginAction } from '@/app/auth-actions'
 import { ActionForm, Submit } from './forms'
 import { PasswordField } from './password-field'
+import { ThemeToggle } from './shop-client'
+import { shopDark } from '@/lib/web'
 
 /** Split screen used by every sign-in style page: brand panel left, form right. */
-export function AuthShell({ headline, children }: { headline: ReactNode; children: ReactNode }) {
+export async function AuthShell({ headline, children }: { headline: ReactNode; children: ReactNode }) {
+  const dark = await shopDark()
   return (
-    <main className="grid min-h-dvh lg:grid-cols-[1.1fr_1fr]">
+    <main data-theme-root className={`shop grid min-h-dvh lg:grid-cols-[1.1fr_1fr] ${dark ? 'dark' : ''}`}>
       <section aria-hidden className="grain relative hidden flex-col justify-between overflow-hidden p-12 text-white lg:flex" style={{ background: 'radial-gradient(70% 60% at 80% 20%,#7651e8 0%,transparent 60%),radial-gradient(50% 40% at 10% 100%,#ff5fa2 0%,transparent 70%),#14121f' }}>
         <span className="display relative z-10 flex items-center gap-2.5 text-lg font-extrabold"><span className="grid size-10 -rotate-6 place-items-center rounded-xl bg-primary shadow-[3px_3px_0_var(--lime)]"><ShoppingBag size={19} /></span>Trend E-Shop</span>
         <p className="display rise relative z-10 text-5xl leading-[1.05] font-extrabold xl:text-6xl">{headline}</p>
         <span className="relative z-10 text-sm text-white/60">trend-e.shop</span>
       </section>
-      <div className="grid place-items-center bg-[#f6f5fb] p-4 py-10">
+      <div className="relative grid place-items-center p-4 py-10">
+        <ThemeToggle dark={dark} className="absolute top-4 right-4" />
         <div className="rise grid w-full max-w-sm gap-4">
           <Link href="/" className="display flex items-center gap-2 font-extrabold lg:hidden"><span className="grid size-9 -rotate-6 place-items-center rounded-xl bg-primary text-white shadow-[3px_3px_0_var(--ink)]"><ShoppingBag size={17} /></span>Trend E-Shop</Link>
           {children}

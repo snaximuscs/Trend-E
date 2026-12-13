@@ -2,7 +2,7 @@
 import Link from 'next/link'
 import { useEffect, useState, type ReactNode } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
-import { Search, ShoppingBag, X } from 'lucide-react'
+import { Moon, Search, ShoppingBag, Sun, X } from 'lucide-react'
 import { money } from '@/lib/format'
 
 type Hit = { name: string; slug: string; price: number; image: string | null }
@@ -153,4 +153,21 @@ export function Reveal() {
     return () => io.disconnect()
   }, [path])
   return null
+}
+
+/** Flips the storefront between dark and light and remembers it for a year. */
+export function ThemeToggle({ dark: initial, className = '' }: { dark: boolean; className?: string }) {
+  const [dark, setDark] = useState(initial)
+  const flip = () => {
+    const next = !dark
+    setDark(next)
+    document.cookie = `theme=${next ? 'dark' : 'light'}; path=/; max-age=31536000; samesite=lax`
+    document.querySelectorAll('[data-theme-root]').forEach((el) => el.classList.toggle('dark', next))
+  }
+  return (
+    <button type="button" onClick={flip} aria-label={dark ? 'Цайвар горим' : 'Бараан горим'} title={dark ? 'Цайвар горим' : 'Бараан горим'}
+      className={`grid size-10 cursor-pointer place-items-center rounded-full text-muted transition-[color,background-color,transform] duration-300 hover:bg-surface hover:text-primary active:scale-90 ${className}`}>
+      <span key={String(dark)} className="grid animate-[pop_.4s_var(--spring)]">{dark ? <Sun size={18} /> : <Moon size={18} />}</span>
+    </button>
+  )
 }

@@ -2,10 +2,10 @@ import Link from 'next/link'
 import type { Metadata } from 'next'
 import { Heart, Home, LayoutGrid, Search, ShoppingBag, UserRound } from 'lucide-react'
 import { db } from '@/lib/db'
-import { base, CART_COOKIE, currentUser, getCookie, getStore } from '@/lib/web'
+import { base, CART_COOKIE, currentUser, getCookie, getStore, shopDark } from '@/lib/web'
 import { money } from '@/lib/format'
 import { cartView, findCart } from '@/modules/cart/service'
-import { Drawer, Reveal, SearchBox } from '@/components/shop-client'
+import { Drawer, Reveal, SearchBox, ThemeToggle } from '@/components/shop-client'
 import { CartLines } from '@/components/cart-lines'
 import { Empty } from '@/components/ui'
 
@@ -37,11 +37,12 @@ export default async function ShopLayout({ children, params }: P & { children: R
   const view = cart ? await cartView(store.id, cart.id) : null
   const account = user ? `${b}/account` : `/login?next=${encodeURIComponent(`${b}/account`)}`
 
+  const dark = await shopDark()
   return (
-    <div style={{ ['--primary' as string]: hex(store.primaryColor, '#7651e8'), ['--tint' as string]: hex(store.secondaryColor, '#f1ecff') }} className="shop flex min-h-dvh flex-col pb-16 md:pb-0">
+    <div data-theme-root style={{ ['--primary' as string]: hex(store.primaryColor, '#7651e8'), ['--tint-light' as string]: hex(store.secondaryColor, '#f1ecff') }} className={`shop flex min-h-dvh flex-col pb-16 md:pb-0 ${dark ? 'dark' : ''}`}>
       {announcement?.value && <p className="bg-primary px-4 py-1.5 text-center text-sm text-white">{announcement.value}</p>}
       <Reveal />
-      <header className="sticky top-0 z-30 border-b border-line/70 bg-[#f6f5fb]/85 backdrop-blur-xl">
+      <header className="sticky top-0 z-30 border-b border-line/70 bg-[var(--shop-glass)] backdrop-blur-xl">
         <div className="wrap grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2 py-3 md:grid-cols-[auto_1fr_auto]">
           <Link href={b || '/'} className="display flex min-w-0 items-center gap-2.5 text-lg font-extrabold">
             {store.logoId ? <img src={`/media/${store.logoId}?thumb=1`} alt="" className="h-9 max-w-28 object-contain" /> : <span className="grid size-9 shrink-0 -rotate-6 place-items-center rounded-xl bg-primary text-white shadow-[3px_3px_0_var(--ink)] transition-transform duration-300 hover:rotate-0"><ShoppingBag size={18} /></span>}
@@ -51,6 +52,7 @@ export default async function ShopLayout({ children, params }: P & { children: R
           <div className="flex items-center justify-end gap-1">
             <Link className="hidden h-10 items-center gap-2 rounded-full px-3 text-sm font-semibold text-muted transition-colors hover:bg-surface hover:text-primary md:flex" href={account}><UserRound size={18} /><span className="hidden xl:inline">Бүртгэл</span></Link>
             <Link className="hidden h-10 items-center gap-2 rounded-full px-3 text-sm font-semibold text-muted transition-colors hover:bg-surface hover:text-primary sm:flex" href={`${b}/wishlist`}><Heart size={18} /><span className="hidden xl:inline">Хадгалсан</span></Link>
+            <ThemeToggle dark={dark} />
             <Drawer count={view?.count ?? 0}>
               {view?.lines.length ? <>
                 <CartLines slug={slug} lines={view.lines} />
@@ -67,7 +69,7 @@ export default async function ShopLayout({ children, params }: P & { children: R
 
       <main className="enter flex-1">{children}</main>
 
-      <footer className="grain relative mt-24 overflow-hidden bg-[var(--ink)] text-white/75 [&_a]:transition-colors [&_a:hover]:text-[var(--lime)]">
+      <footer className="grain relative mt-24 dark:border-t dark:border-white/10 overflow-hidden bg-[var(--ink)] text-white/75 [&_a]:transition-colors [&_a:hover]:text-[var(--lime)]">
         <div className="wrap relative z-10 grid gap-10 pt-16 pb-10 text-sm md:grid-cols-[1.4fr_1fr_1fr]">
           <div className="grid content-start gap-3">
             <p className="display text-3xl leading-tight font-extrabold text-white">Тренд бараа,<br /><span className="text-[var(--lime)]">таатай үнэ.</span></p>
