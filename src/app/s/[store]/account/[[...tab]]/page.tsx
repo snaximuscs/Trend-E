@@ -30,9 +30,9 @@ export default async function Account({ params }: { params: Promise<{ store: str
   return (
     <div className="wrap grid gap-6 py-8 lg:grid-cols-[280px_minmax(0,1fr)] lg:gap-8">
       <aside className="grid content-start gap-4 lg:sticky lg:top-20 lg:self-start">
-        <div className="grain relative overflow-hidden rounded-[1.4rem] p-5 text-white" style={{ background: 'radial-gradient(90% 90% at 100% 0%,#7651e8 0%,transparent 60%),#14121f' }}>
+        <div className="glow-soft grain relative overflow-hidden rounded-[1.4rem] p-5">
           <div className="relative z-10 flex items-center gap-3">
-            <span aria-hidden className="display grid size-14 shrink-0 place-items-center rounded-2xl bg-[var(--lime)] text-lg font-extrabold text-[var(--ink)]">{initials || '?'}</span>
+            <span aria-hidden className="display grid size-14 shrink-0 place-items-center rounded-2xl bg-lime text-lg font-extrabold text-night">{initials || '?'}</span>
             <div className="min-w-0">
               <p className="display truncate text-lg font-bold">{user.name}</p>
               <p className="truncate text-sm text-white/60">{user.email}</p>

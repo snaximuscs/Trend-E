@@ -41,8 +41,8 @@ export default async function Info({ params }: P) {
       </nav>
 
       <article className="min-w-0">
-        <header className="grain relative overflow-hidden rounded-[1.6rem] px-6 py-10 text-white md:px-10 md:py-14" style={{ background: 'radial-gradient(70% 120% at 100% 0%,#7651e8 0%,transparent 60%),radial-gradient(40% 60% at 0% 100%,#ff5fa2 0%,transparent 70%),#14121f' }}>
-          <p className="relative z-10 text-[11px] font-bold tracking-[0.25em] text-[var(--lime)] uppercase">{store.name}</p>
+        <header className="glow grain relative overflow-hidden rounded-[1.6rem] px-6 py-10 text-white md:px-10 md:py-14">
+          <p className="relative z-10 text-[11px] font-bold tracking-[0.25em] text-lime uppercase">{store.name}</p>
           <h1 className="rise relative z-10 mt-2 !text-3xl leading-tight font-extrabold md:!text-5xl">{title}</h1>
         </header>
 

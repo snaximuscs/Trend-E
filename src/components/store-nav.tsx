@@ -54,8 +54,8 @@ export async function StoreSidebar({ slug, storeId, active }: { slug: string; st
         </Link>
       )}
       {product && price && (
-        <Link href={`${b}/product/${product.slug}`} className="grain lift group relative flex min-h-[340px] flex-col items-center overflow-hidden rounded-[1.4rem] p-5 text-center text-white" style={{ background: 'radial-gradient(120% 70% at 50% 110%,#7651e8 0%,transparent 60%),radial-gradient(60% 40% at 90% 0%,#ff5fa2 0%,transparent 70%),#14121f' }}>
-          <span className="relative z-10 rounded-full bg-[var(--lime)] px-3 py-1 text-[0.65rem] font-bold tracking-[0.2em] text-[var(--ink)] uppercase">Онцлох санал</span>
+        <Link href={`${b}/product/${product.slug}`} className="glow-up grain lift group relative flex min-h-[340px] flex-col items-center overflow-hidden rounded-[1.4rem] p-5 text-center text-white">
+          <span className="relative z-10 rounded-full bg-lime px-3 py-1 text-[0.65rem] font-bold tracking-[0.2em] text-night uppercase">Онцлох санал</span>
           {product.images[0] && <span className="my-auto grid aspect-square w-full place-items-center overflow-hidden rounded-full bg-white p-4"><img src={`/media/${product.images[0].mediaId}?thumb=1`} alt="" loading="lazy" className="max-h-full object-contain transition-transform duration-300 group-hover:scale-105" /></span>}
           <span className="font-semibold">{product.name}</span>
           {price.price < price.original && <s className="text-sm opacity-70">{money(price.original)}</s>}

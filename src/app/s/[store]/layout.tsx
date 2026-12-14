@@ -69,15 +69,15 @@ export default async function ShopLayout({ children, params }: P & { children: R
 
       <main className="enter flex-1">{children}</main>
 
-      <footer className="grain relative mt-24 dark:border-t dark:border-white/10 overflow-hidden bg-[var(--ink)] text-white/75 [&_a]:transition-colors [&_a:hover]:text-[var(--lime)]">
+      <footer className="grain relative mt-24 dark:border-t dark:border-white/10 overflow-hidden bg-night text-white/75 [&_a]:transition-colors [&_a:hover]:text-lime">
         <div className="wrap relative z-10 grid gap-10 pt-16 pb-10 text-sm md:grid-cols-[1.4fr_1fr_1fr]">
           <div className="grid content-start gap-3">
-            <p className="display text-3xl leading-tight font-extrabold text-white">Тренд бараа,<br /><span className="text-[var(--lime)]">таатай үнэ.</span></p>
+            <p className="display text-3xl leading-tight font-extrabold text-white">Тренд бараа,<br /><span className="text-lime">таатай үнэ.</span></p>
             {store.description && <p className="max-w-sm opacity-70">{store.description}</p>}
             <div className="mt-2 flex flex-wrap gap-2">
               {([['Facebook', store.facebookUrl], ['Instagram', store.instagramUrl], ['TikTok', store.tiktokUrl]] as const)
                 .filter(([, u]) => u?.startsWith('https://'))
-                .map(([n, u]) => <a key={n} href={u!} target="_blank" rel="noopener noreferrer" className="rounded-full border border-white/20 px-4 py-2 font-semibold text-white hover:border-[var(--lime)]">{n} ↗</a>)}
+                .map(([n, u]) => <a key={n} href={u!} target="_blank" rel="noopener noreferrer" className="rounded-full border border-white/20 px-4 py-2 font-semibold text-white hover:border-lime">{n} ↗</a>)}
             </div>
           </div>
           <nav aria-label="Мэдээлэл" className="grid content-start gap-2">
@@ -95,7 +95,7 @@ export default async function ShopLayout({ children, params }: P & { children: R
             {store.address && <p>{store.address}</p>}
             {store.workingHours && <p>Ажиллах цаг: {store.workingHours}</p>}
             <Link href={`${b}/contact`}>Холбоо барих хуудас</Link>
-            <Link href={`${b}/track`} className="mt-2 inline-flex w-fit items-center gap-2 rounded-full bg-[var(--lime)] px-4 py-2 font-bold text-[var(--ink)] hover:!bg-white hover:!text-[var(--ink)]">Захиалга шалгах →</Link>
+            <Link href={`${b}/track`} className="mt-2 inline-flex w-fit items-center gap-2 rounded-full bg-lime px-4 py-2 font-bold text-night hover:!bg-white hover:!text-night">Захиалга шалгах →</Link>
           </div>
         </div>
         <p aria-hidden className="display pointer-events-none relative z-0 -mb-[0.18em] text-center text-[clamp(3rem,13vw,13rem)] leading-none font-extrabold tracking-tighter whitespace-nowrap text-white/[0.06] select-none">{store.name}</p>

@@ -10,11 +10,11 @@ export const metadata = { title: 'Бүртгүүлэх', robots: { index: false 
 export default async function Page({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
   const next = (await searchParams).next ?? '/account'
   return (
-    <AuthShell headline={<>Тренд бараа,<br /><span className="text-[var(--lime)]">таатай үнэ.</span></>}>
+    <AuthShell headline={<>Тренд бараа,<br /><span className="text-lime">таатай үнэ.</span></>}>
       <AuthCard title="Бүртгүүлэх" lead="Нэг минут л болно." footer={<><span className="text-muted">Бүртгэлтэй юу?</span><Link className="font-semibold text-primary" href={`/login?next=${encodeURIComponent(next)}`}>Нэвтрэх</Link></>}>
         <ul className="grid gap-1.5 text-sm">
           {['Захиалгын түүх, явцаа нэг дороос', 'Хаягаа хадгалж дараа нь хурдан захиалах', 'Таалагдсан бараагаа хадгалах'].map((t) => (
-            <li key={t} className="flex items-center gap-2"><span className="grid size-5 shrink-0 place-items-center rounded-full bg-[var(--lime)] text-[var(--ink)]"><Check size={12} strokeWidth={3} /></span>{t}</li>
+            <li key={t} className="flex items-center gap-2"><span className="grid size-5 shrink-0 place-items-center rounded-full bg-lime text-night"><Check size={12} strokeWidth={3} /></span>{t}</li>
           ))}
         </ul>
         <ActionForm action={registerAction.bind(null, next)} className="grid gap-3">

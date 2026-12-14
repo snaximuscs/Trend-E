@@ -12,8 +12,8 @@ export async function AuthShell({ headline, children }: { headline: ReactNode; c
   const dark = await shopDark()
   return (
     <main data-theme-root className={`shop grid min-h-dvh lg:grid-cols-[1.1fr_1fr] ${dark ? 'dark' : ''}`}>
-      <section aria-hidden className="grain relative hidden flex-col justify-between overflow-hidden p-12 text-white lg:flex" style={{ background: 'radial-gradient(70% 60% at 80% 20%,#7651e8 0%,transparent 60%),radial-gradient(50% 40% at 10% 100%,#ff5fa2 0%,transparent 70%),#14121f' }}>
-        <span className="display relative z-10 flex items-center gap-2.5 text-lg font-extrabold"><span className="grid size-10 -rotate-6 place-items-center rounded-xl bg-primary shadow-[3px_3px_0_var(--lime)]"><ShoppingBag size={19} /></span>Trend E-Shop</span>
+      <section aria-hidden className="glow grain relative hidden flex-col justify-between overflow-hidden p-12 text-white lg:flex">
+        <span className="display relative z-10 flex items-center gap-2.5 text-lg font-extrabold"><span className="grid size-10 -rotate-6 place-items-center rounded-xl bg-primary shadow-[3px_3px_0_var(--color-lime)]"><ShoppingBag size={19} /></span>Trend E-Shop</span>
         <p className="display rise relative z-10 text-5xl leading-[1.05] font-extrabold xl:text-6xl">{headline}</p>
         <span className="relative z-10 text-sm text-white/60">trend-e.shop</span>
       </section>
@@ -46,7 +46,7 @@ export const authSubmit = 'btn btn-primary !min-h-11 !rounded-full'
 
 export function LoginCard({ title, next, notice, admin = false }: { title: string; next: string; notice?: string; admin?: boolean }) {
   return (
-    <AuthShell headline={admin ? <>Захиалга,<br />бараа, төлбөр —<br /><span className="text-[var(--lime)]">нэг дор.</span></> : <>Тавтай<br />морил,<br /><span className="text-[var(--lime)]">дахин.</span></>}>
+    <AuthShell headline={admin ? <>Захиалга,<br />бараа, төлбөр —<br /><span className="text-lime">нэг дор.</span></> : <>Тавтай<br />морил,<br /><span className="text-lime">дахин.</span></>}>
       <AuthCard
         title={title}
         lead={admin ? 'Ажилтны бүртгэлээр нэвтэрнэ.' : 'Захиалгын түүх, хадгалсан бараагаа харна.'}

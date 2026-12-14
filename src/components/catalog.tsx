@@ -33,7 +33,7 @@ export async function ProductGrid({ slug, products }: { slug: string; products: 
             <Link href={href} className="flex w-full flex-1 flex-col items-center">
               {/* white stage keeps product photos with white backgrounds clean in every theme */}
               <span className="relative grid aspect-square w-full max-w-44 place-items-center overflow-hidden rounded-[1.4rem] bg-white p-3 text-[#191927] shadow-[0_1px_0_rgb(20_18_31/.04)] transition-[transform,box-shadow] duration-500 ease-[var(--ease)] group-hover:-translate-y-1.5 group-hover:shadow-[0_22px_40px_-18px_rgb(20_18_31/.35)]">
-                {p.images[0] ? <img src={`/media/${p.images[0].mediaId}?thumb=1`} alt={p.name} loading="lazy" className="max-h-full max-w-full object-contain transition-transform duration-700 ease-[var(--ease)] group-hover:scale-110" /> : <span className="text-sm opacity-60">Зураг байхгүй</span>}
+                {p.images[0] ? <img src={`/media/${p.images[0].mediaId}?thumb=1`} alt={p.name} loading="lazy" decoding="async" className="max-h-full max-w-full object-contain transition-transform duration-700 ease-[var(--ease)] group-hover:scale-110" /> : <span className="text-sm opacity-60">Зураг байхгүй</span>}
                 {price < original && <span className="absolute top-2 left-2 rounded-full bg-[#c22f34] px-2 py-0.5 text-xs font-bold text-white">-{Math.round((1 - price / original) * 100)}%</span>}
               </span>
               <span className="mt-3 line-clamp-2 min-h-10 max-w-44 text-sm break-words text-muted">{p.name}</span>

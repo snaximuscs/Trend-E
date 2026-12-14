@@ -7,7 +7,7 @@ export const metadata = { title: 'Нууц үг сэргээх', robots: { index
 
 export default function Page() {
   return (
-    <AuthShell headline={<>Санахгүй<br />байна уу?<br /><span className="text-[var(--lime)]">Зүгээр.</span></>}>
+    <AuthShell headline={<>Санахгүй<br />байна уу?<br /><span className="text-lime">Зүгээр.</span></>}>
       <AuthCard title="Нууц үг сэргээх" lead="Бүртгэлтэй и-мэйл рүү тань шинэ нууц үг тохируулах холбоос илгээнэ." footer={<Link className="font-semibold text-primary" href="/login">← Нэвтрэх</Link>}>
         <ActionForm action={forgotAction} className="grid gap-3">
           <label className="label">И-мэйл<input className="input" type="email" name="email" required autoComplete="username" /></label>

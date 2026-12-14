@@ -7,7 +7,7 @@ export const metadata = { title: 'Шинэ нууц үг', robots: { index: fals
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ token?: string }> }) {
   return (
-    <AuthShell headline={<>Шинэ эхлэл,<br /><span className="text-[var(--lime)]">шинэ нууц үг.</span></>}>
+    <AuthShell headline={<>Шинэ эхлэл,<br /><span className="text-lime">шинэ нууц үг.</span></>}>
       <AuthCard title="Шинэ нууц үг" lead="Өмнөх бүх төхөөрөмжөөс гаргана.">
         <ActionForm action={resetAction.bind(null, (await searchParams).token ?? '')} className="grid gap-3">
           <PasswordField label="Нууц үг (10+ тэмдэгт)" autoComplete="new-password" meter />

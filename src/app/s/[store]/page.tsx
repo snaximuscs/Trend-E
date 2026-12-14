@@ -30,30 +30,32 @@ export default async function Home({ params }: { params: Promise<{ store: string
     list({ salePrice: { not: null }, OR: [{ saleEndsAt: null }, { saleEndsAt: { gte: new Date(now.getTime() - 86400_000) } }] }),
   ])
   const hero = banners.filter((x) => x.placement === 'HERO')
-  const shelves = (await Promise.all(categories.map(async (c) => ({ category: c, products: (await list({ categoryId: c.id })).slice(0, 4) })))).filter((x) => x.products.length > 1) // a lone product looks like a gap
+  const shelfPool = categories.length ? await db.product.findMany({ where: { AND: [where, { categoryId: { in: categories.map((c) => c.id) } }] }, include: cardInclude, orderBy: { createdAt: 'desc' }, take: categories.length * 8 }) : []
+  const shelves = categories
+    .map((c) => ({ category: c, products: shelfPool.filter((p) => p.categoryId === c.id).slice(0, 4) }))
+    .filter((x) => x.products.length > 1) // a lone product looks like a gap
 
-  const frame = 'grain relative flex h-64 items-center overflow-hidden rounded-[1.6rem] md:h-80'
-  const glow = { background: 'radial-gradient(70% 90% at 85% 50%,#7651e8 0%,transparent 65%),radial-gradient(40% 50% at 10% 100%,#ff5fa2 0%,transparent 70%),#14121f' }
-  const slide = (title: string, subtitle: string | null, link: string, image: string | null) => (
-    <Link key={title + link} href={link} className={`${frame} group text-white`} style={glow}>
+  const frame = 'glow grain relative flex h-64 items-center overflow-hidden rounded-[1.6rem] md:h-80'
+  const slide = (title: string, subtitle: string | null, link: string, image: string | null, first: boolean) => (
+    <Link key={title + link} href={link} className={`${frame} group`}>
       <div className="relative z-10 max-w-[58%] pl-6 md:pl-12">
-        <span className="text-[0.65rem] font-bold tracking-[0.25em] text-[var(--lime)] uppercase">Онцлох</span>
+        <span className="text-[0.65rem] font-bold tracking-[0.25em] text-lime uppercase">Онцлох</span>
         <h2 className="mt-2 line-clamp-3 !text-2xl leading-[1.05] font-extrabold md:!text-5xl">{title}</h2>
         {subtitle && <p className="mt-3 opacity-80 md:text-lg">{subtitle}</p>}
         <span className="pill pill-lime mt-5">Дэлгэрэнгүй <ArrowRight size={14} className="transition-transform duration-300 group-hover:translate-x-1" /></span>
       </div>
-      {image && <span className="float absolute right-4 grid aspect-square w-[36%] max-w-60 place-items-center overflow-hidden rounded-full bg-white p-3 shadow-[0_30px_60px_-20px_rgb(118_81_232/.8)] md:right-12 md:p-5"><img src={`/media/${image}`} alt="" className="size-full min-h-0 object-contain transition-transform duration-700 ease-[var(--ease)] group-hover:scale-110" /></span>}
+      {image && <span className="float absolute right-4 grid aspect-square w-[36%] max-w-60 place-items-center overflow-hidden rounded-full bg-white p-3 shadow-[0_30px_60px_-20px_rgb(118_81_232/.8)] md:right-12 md:p-5"><img src={`/media/${image}`} alt="" fetchPriority={first ? 'high' : 'auto'} decoding="async" className="size-full min-h-0 object-contain transition-transform duration-700 ease-[var(--ease)] group-hover:scale-110" /></span>}
     </Link>
   )
   // banners are full-bleed photos; without any, featured products fill the hero
   const slides = hero.length
-    ? hero.map((x) => (
-      <Link key={x.id} href={x.link?.startsWith('/') ? b + x.link : `${b}/products`} className={`${frame} justify-center bg-[var(--ink)] text-center text-white`}>
-        {x.mediaId && <img src={`/media/${x.mediaId}`} alt="" className="absolute inset-0 size-full object-cover" />}
+    ? hero.map((x, i) => (
+      <Link key={x.id} href={x.link?.startsWith('/') ? b + x.link : `${b}/products`} className={`${frame} justify-center text-center`}>
+        {x.mediaId && <img src={`/media/${x.mediaId}`} alt="" fetchPriority={i === 0 ? 'high' : 'auto'} decoding="async" className="absolute inset-0 size-full object-cover" />}
         <span className="relative mx-6 rounded-2xl bg-black/35 px-6 py-4"><b className="block text-2xl md:text-3xl">{x.title}</b>{x.subtitle && <span className="text-sm">{x.subtitle}</span>}</span>
       </Link>
     ))
-    : (featured.length ? featured : fresh).slice(0, 3).map((p) => slide(p.name, money(currentPrice(p).price), `${b}/product/${p.slug}`, p.images[0]?.mediaId ?? null))
+    : (featured.length ? featured : fresh).slice(0, 3).map((p) => slide(p.name, money(currentPrice(p).price), `${b}/product/${p.slug}`, p.images[0]?.mediaId ?? null, p === (featured.length ? featured : fresh)[0]))
 
   const data: Record<string, [CardProduct[], string]> = {
     featured: [featured, `${b}/products`], best: [best, `${b}/best-sellers`], sale: [sale.filter((p) => currentPrice(p).price < p.price), `${b}/discounts`],
@@ -62,6 +64,12 @@ export default async function Home({ params }: { params: Promise<{ store: string
   const categoryName = new Map(categories.map((c) => [c.id, c.name]))
   const more = (href: string) => <Link href={href} className="group flex items-center gap-1 text-sm font-bold text-primary">Бүгд <ArrowRight size={15} className="transition-transform duration-300 group-hover:translate-x-1" /></Link>
   let n = 0
+  const seen = new Set<string>()
+  const fresh_ = (items: CardProduct[]) => {
+    const novel = items.some((p) => !seen.has(p.id))
+    items.forEach((p) => seen.add(p.id))
+    return novel
+  }
   const head = (title: string, href: string, cls = 'shelf') => (
     <div data-reveal className="mb-5 flex items-end justify-between gap-3">
       <div><span className="num">{String(++n).padStart(2, '0')}</span><h2 className={cls}>{title}</h2></div>{more(href)}
@@ -76,7 +84,7 @@ export default async function Home({ params }: { params: Promise<{ store: string
       <div className="min-w-0">
         {fresh.length > 0 && <Carousel slides={slides} />}
         {band.length > 2 && fresh.length > 0 && (
-          <div aria-hidden className="mt-4 overflow-hidden rounded-xl bg-[var(--lime)] py-2.5 text-[var(--ink)]">
+          <div aria-hidden className="mt-4 overflow-hidden rounded-xl bg-lime py-2.5 text-night">
             <div className="marquee">
               {[...band, ...band].map((name, i) => <span key={i} className="display px-5 text-sm font-bold whitespace-nowrap uppercase">{name} <span className="ml-5 text-primary">✦</span></span>)}
             </div>
@@ -85,14 +93,14 @@ export default async function Home({ params }: { params: Promise<{ store: string
         <div className="mt-4 flex gap-2 overflow-x-auto pb-1 lg:hidden">{categories.map((c) => <Link key={c.id} className="chip" href={`${b}/category/${c.slug}`}>{c.name}</Link>)}</div>
         {!fresh.length && (
           <div className="panel grain relative grid place-items-center overflow-hidden px-6 py-16 text-center">
-            <span className="grid size-16 -rotate-6 place-items-center rounded-2xl bg-[var(--lime)] text-[var(--ink)] shadow-[4px_4px_0_var(--primary)]"><PackageOpen size={30} /></span>
+            <span className="grid size-16 -rotate-6 place-items-center rounded-2xl bg-lime text-night shadow-[4px_4px_0_var(--primary)]"><PackageOpen size={30} /></span>
             <h2 className="mt-6 !text-2xl font-extrabold">Удахгүй шинэ бараа нэмэгдэнэ</h2>
             <p className="mt-2 max-w-md text-muted">Бид дэлгүүрээ бэлдэж байна. Асуух зүйл байвал бидэнтэй холбогдоорой.</p>
             <Link href={`${b}/contact`} className="pill mt-6">Холбоо барих <ArrowRight size={14} /></Link>
           </div>
         )}
 
-        {sections.includes('new') && fresh.length > 0 && (
+        {sections.includes('new') && fresh.length > 0 && fresh_(fresh.slice(0, 4)) && (
           <section className="mt-10 border-b border-line pb-12">
             {head(HOME_SECTIONS.new, `${b}/new-arrivals`, 'headline')}
             <div className="grid grid-cols-2 gap-4 md:grid-cols-4 md:gap-5">
@@ -100,7 +108,7 @@ export default async function Home({ params }: { params: Promise<{ store: string
                 <Link key={p.id} href={`${b}/product/${p.slug}`} data-reveal className="group relative flex min-w-0 flex-col items-center overflow-hidden rounded-[1.4rem] p-3 pb-4 text-center text-[#14121f] transition-[transform,box-shadow] duration-500 ease-[var(--ease)] hover:-translate-y-2 hover:-rotate-1 hover:shadow-[0_24px_40px_-18px_rgb(20_18_31/.45)]" style={{ background: TILES[i], ['--d' as string]: `${i * 90}ms` }}>
                   <span className="display absolute top-3 left-3.5 text-xs font-bold opacity-60">0{i + 1}</span>
                   <span className="block h-32 w-full md:h-36">
-                    {p.images[0] && <img src={`/media/${p.images[0].mediaId}?thumb=1`} alt="" className="size-full object-contain mix-blend-multiply transition-transform duration-700 ease-[var(--ease)] group-hover:scale-115 group-hover:-rotate-3" />}
+                    {p.images[0] && <img src={`/media/${p.images[0].mediaId}?thumb=1`} alt="" loading="lazy" decoding="async" className="size-full object-contain mix-blend-multiply transition-transform duration-700 ease-[var(--ease)] group-hover:scale-115 group-hover:-rotate-3" />}
                   </span>
                   <b className="mt-2 w-full truncate text-sm">{categoryName.get(p.categoryId ?? '') ?? 'Шинэ'}</b>
                   <span className="w-full truncate text-xs opacity-80">{p.name}</span>
@@ -111,7 +119,7 @@ export default async function Home({ params }: { params: Promise<{ store: string
           </section>
         )}
 
-        {shelves.map(({ category, products }) => (
+        {shelves.filter(({ products }) => fresh_(products)).map(({ category, products }) => (
           <section key={category.id} className="mt-12">
             {head(category.name, `${b}/category/${category.slug}`)}
             <ProductGrid slug={slug} products={products} />
@@ -120,7 +128,7 @@ export default async function Home({ params }: { params: Promise<{ store: string
 
         {sections.map((key) => {
           const [products, href] = data[key] ?? [[], '']
-          if (!products.length) return null
+          if (!products.length || !fresh_(products.slice(0, 4))) return null
           return (
             <section key={key} className="mt-12">
               {head(HOME_SECTIONS[key], href)}
