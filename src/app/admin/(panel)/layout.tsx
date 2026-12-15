@@ -25,6 +25,8 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const nav: NavGroup[] = NAV
     .map((g) => ({ title: g.title, items: g.items.filter(([, , p]) => ctx.can(p)).map(([h, l]) => [h, l] as [string, string]) }))
     .filter((g) => g.items.length)
+  // platform-wide login and SMS keys: super admins only
+  if (ctx.user.isSuperAdmin) nav.find((g) => g.title === 'Тохиргоо')?.items.splice(1, 0, ['/admin/settings/integrations', 'Нэвтрэлт & SMS'])
   const [{ state }, announcement] = await Promise.all([subscriptionState(ctx.storeId), getSetting('announcement')])
   return (
     <Shell

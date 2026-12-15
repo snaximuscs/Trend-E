@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   BadgePercent, Bell, Boxes, Building2, ChartColumn, CircleDollarSign, ClipboardList, CreditCard, Factory, FileText, FolderTree, Gauge,
   Image as ImageIcon, KeyRound, Landmark, LayoutDashboard, Megaphone, Menu, MessageSquare, Moon, Package, PanelLeft, Settings, ShieldCheck,
-  ShoppingBag, Store, Sun, Tag, Ticket, Truck, Undo2, UserCog, Users, Volume2, VolumeX, Warehouse, Wallet, MapPin, Map as MapIcon, Layers, Activity,
+  ShoppingBag, Store, Sun, Tag, Ticket, Truck, Undo2, UserCog, Users, Volume2, VolumeX, Warehouse, Wallet, MapPin, Map as MapIcon, Layers, Activity, MessageSquareLock,
 } from 'lucide-react'
 
 export type NavGroup = { title?: string; items: [href: string, label: string][] }
@@ -17,7 +17,7 @@ const ICON: Record<string, typeof Tag> = {
   customers: Users, reviews: MessageSquare, discounts: BadgePercent, coupons: Ticket, banners: ImageIcon, analytics: ChartColumn,
   employees: UserCog, roles: KeyRound, logs: Activity, notifications: Bell, settings: Settings, 'bank-accounts': Landmark,
   zones: MapIcon, pickup: MapPin, subscription: Wallet, stores: Store, users: Users, administrators: ShieldCheck, announcements: Megaphone,
-  subscriptions: Layers, plans: Layers, invoices: CircleDollarSign, system: Gauge, platform: Building2,
+  subscriptions: Layers, plans: Layers, invoices: CircleDollarSign, system: Gauge, platform: Building2, integrations: MessageSquareLock,
 }
 
 const read = (k: string) => { try { return localStorage.getItem(k) } catch { return null } }
@@ -40,7 +40,9 @@ export function Shell({ nav, brand, user, top, poll, children }: {
   }, [dark])
   useEffect(() => setMobile(false), [path])
   const crumbs = path.split('/').filter(Boolean)
-  const active = (href: string) => path === href || path.startsWith(`${href}/`)
+  const hrefs = nav.flatMap((g) => g.items.map(([h]) => h))
+  const matches = (href: string) => path === href || path.startsWith(`${href}/`)
+  const active = (href: string) => matches(href) && !hrefs.some((h) => h.length > href.length && h.startsWith(`${href}/`) && matches(h))
 
   return (
     <div className="admin min-h-screen lg:flex">
