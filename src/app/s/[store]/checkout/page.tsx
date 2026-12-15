@@ -41,7 +41,7 @@ export default async function CheckoutPage({ params }: { params: Promise<{ store
       <div>
         <h1 className="mb-4">Захиалга хийх</h1>
         {/* one idempotency key per rendered form: double submits return the same order */}
-        <CheckoutForm action={checkout.bind(null, slug, randomToken(24))} subtotal={view.subtotal} freeFrom={store.freeShippingFrom} phone={phone} changePhone={`${base(slug)}/verify-phone?change=1&next=${encodeURIComponent(`${base(slug)}/checkout`)}`}
+        <CheckoutForm action={checkout.bind(null, slug, randomToken(24))} subtotal={view.subtotal} freeFrom={store.freeShippingFrom} phone={phone} changePhone={`${base(slug)}/verify-sms?change=1&next=${encodeURIComponent(`${base(slug)}/checkout`)}`}
           pickupTime={store.pickupTimeEnabled} methods={methods} zones={zones} pickups={pickups} defaults={defaults} />
       </div>
       <aside className="card h-fit text-sm">

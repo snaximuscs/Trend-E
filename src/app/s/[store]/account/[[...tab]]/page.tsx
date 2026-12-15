@@ -70,7 +70,7 @@ export default async function Account({ params }: { params: Promise<{ store: str
               <div className="flex flex-wrap items-center gap-3 rounded-[1.2rem] border border-primary/30 bg-tint p-4 text-sm">
                 <Smartphone size={20} className="shrink-0 text-primary" />
                 <p className="min-w-0 flex-1"><b>Утасны дугаар баталгаажаагүй байна.</b> Захиалга хийхэд шаардлагатай.</p>
-                <Link href={`${b}/verify-phone?next=${encodeURIComponent(`${b}/account`)}`} className="btn btn-primary btn-sm !rounded-full">Баталгаажуулах</Link>
+                <Link href={`${b}/verify-sms?next=${encodeURIComponent(`${b}/account`)}`} className="btn btn-primary btn-sm !rounded-full">Баталгаажуулах</Link>
               </div>
             )}
             {!user.emailVerifiedAt && (
@@ -85,7 +85,7 @@ export default async function Account({ params }: { params: Promise<{ store: str
                 <p className="flex min-h-10 items-center gap-2 rounded-[.7rem] bg-bg px-3 text-sm font-normal text-ink">
                   <span className="truncate tracking-wider">{user.phoneVerifiedAt ? user.phone : 'Баталгаажаагүй'}</span>
                   {user.phoneVerifiedAt && <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-ok"><BadgeCheck size={15} />Баталгаажсан</span>}
-                  <Link href={`${b}/verify-phone?change=1&next=${encodeURIComponent(`${b}/account`)}`} className="ml-auto shrink-0 text-xs text-primary hover:underline">{user.phoneVerifiedAt ? 'Солих' : 'Баталгаажуулах'}</Link>
+                  <Link href={`${b}/verify-sms?change=1&next=${encodeURIComponent(`${b}/account`)}`} className="ml-auto shrink-0 text-xs text-primary hover:underline">{user.phoneVerifiedAt ? 'Солих' : 'Баталгаажуулах'}</Link>
                 </p>
               </div>
               <div className="label sm:col-span-2">И-мэйл
@@ -134,7 +134,7 @@ export default async function Account({ params }: { params: Promise<{ store: str
                 </ActionForm>
               </details>
             ) : (
-              <p className="text-sm text-muted sm:col-span-2">Хаяг нэмэхийн тулд <Link className="text-primary" href={`${b}/verify-phone?next=${encodeURIComponent(`${b}/account/addresses`)}`}>утасаа баталгаажуулна уу</Link>.</p>
+              <p className="text-sm text-muted sm:col-span-2">Хаяг нэмэхийн тулд <Link className="text-primary" href={`${b}/verify-sms?next=${encodeURIComponent(`${b}/account/addresses`)}`}>утасаа баталгаажуулна уу</Link>.</p>
             )}
           </div>
         )}

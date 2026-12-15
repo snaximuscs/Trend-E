@@ -17,7 +17,7 @@ export default async function MyOrders({ params }: { params: Promise<{ store: st
   return (
     <div className="wrap max-w-3xl py-6">
       <h1 className="mb-4">Миний захиалгууд</h1>
-      {!orders.length && <Empty>Захиалга алга. {phone ? 'Энэ дугаараар хийсэн захиалга ч алга.' : <>Утасаа <Link className="text-primary" href={`${b}/verify-phone?next=${encodeURIComponent(`${b}/orders`)}`}>баталгаажуулбал</Link> зочноор хийсэн захиалга ч энд гарна.</>}</Empty>}
+      {!orders.length && <Empty>Захиалга алга. {phone ? 'Энэ дугаараар хийсэн захиалга ч алга.' : <>Утасаа <Link className="text-primary" href={`${b}/verify-sms?next=${encodeURIComponent(`${b}/orders`)}`}>баталгаажуулбал</Link> зочноор хийсэн захиалга ч энд гарна.</>}</Empty>}
       <div className="grid gap-3">
         {orders.map((o) => (
           <Link key={o.id} href={o.userId === user.id ? `${b}/orders/${o.number}` : `${b}/track/${o.trackingToken}`} className="card flex flex-wrap items-center justify-between gap-2">

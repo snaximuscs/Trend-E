@@ -32,7 +32,7 @@ export default async function Track({ params }: { params: Promise<{ store: strin
             <p className="text-sm text-muted">{phone ? <><b className="tracking-wider text-ink">{phone}</b> дугаартай бүх захиалга</> : 'Утасаа SMS-ээр баталгаажуулаад бүх захиалгаа харна.'}</p>
           </div>
           {phone
-            ? <Link href={`${b}/verify-phone?change=1&next=${encodeURIComponent(`${b}/track`)}`} className="text-sm text-primary hover:underline">Өөр дугаар</Link>
+            ? <Link href={`${b}/verify-sms?change=1&next=${encodeURIComponent(`${b}/track`)}`} className="text-sm text-primary hover:underline">Өөр дугаар</Link>
             : <Link href={verifyHref(`${b}/track`)} className="btn btn-primary !rounded-full">Утасаар харах</Link>}
         </div>
         {phone && !orders.length && <p className="rounded-xl bg-bg p-4 text-sm text-muted">Энэ дугаараар захиалга олдсонгүй.</p>}

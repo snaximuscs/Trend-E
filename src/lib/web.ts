@@ -47,7 +47,7 @@ export async function verifiedPhone(user?: { phone: string | null; phoneVerified
 /** The store-local phone verification page, coming back to `next` afterwards. */
 export function verifyHref(next: string) {
   const prefix = next.match(/^\/store\/[^/?#]+/)?.[0] ?? ''
-  return `${prefix}/verify-phone?next=${encodeURIComponent(next)}`
+  return `${prefix}/verify-sms?next=${encodeURIComponent(next)}`
 }
 
 /** Shoppers prove their phone right after signing in; staff heading to a panel are not held up. */

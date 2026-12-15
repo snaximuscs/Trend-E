@@ -21,7 +21,7 @@ const csp = [
 
 // Storefront paths served at the domain root belong to the primary store (read at build time).
 const primary = process.env.DEFAULT_STORE_SLUG || 'trend-shop'
-const SHOP = 'products|product|category|brand|search|new-arrivals|best-sellers|discounts|cart|checkout|wishlist|account|orders|track|verify-phone|contact|about|faq|privacy|terms|returns'
+const SHOP = 'products|product|category|brand|search|new-arrivals|best-sellers|discounts|cart|checkout|wishlist|account|orders|track|verify-sms|contact|about|faq|privacy|terms|returns'
 const STORE = '/store/:slug([a-z0-9-]{2,80})'
 
 const config: NextConfig = {
