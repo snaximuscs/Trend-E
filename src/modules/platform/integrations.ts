@@ -74,3 +74,16 @@ export async function saveIntegrations(actor: Actor, input: Partial<Record<Integ
   cached = null
   if (changed.length) await audit(actor, { action: 'platform.integrations', entity: 'PlatformSetting', detail: { changed } })
 }
+
+/**
+ * Who may change these platform-wide keys: a super admin, or the owner of the main store
+ * (the store served at the site root). Owners of other stores and staff never can.
+ */
+export async function canManageIntegrations(user: { id: string; isSuperAdmin: boolean }) {
+  if (user.isSuperAdmin) return true
+  const owner = await db.storeMember.findFirst({
+    where: { userId: user.id, disabled: false, role: { key: 'STORE_OWNER' }, store: { slug: env.defaultStore, status: { not: 'ARCHIVED' } } },
+    select: { id: true },
+  })
+  return !!owner
+}

@@ -2,7 +2,7 @@
 import { revalidatePath } from 'next/cache'
 import { db } from '@/lib/db'
 import { AppError } from '@/lib/errors'
-import { act, int, requireSuper, str, type ActionState } from '@/lib/web'
+import { act, int, requireIntegrations, requireSuper, str, type ActionState } from '@/lib/web'
 import { audit } from '@/modules/audit'
 import * as auth from '@/modules/auth/service'
 import { endSupport, setSetting, setSuperAdmin, setUserSuspended, startSupport } from '@/modules/platform/service'
@@ -100,7 +100,7 @@ export async function platformSettings(_: ActionState, fd: FormData) {
 /** verify.mn and social sign-in keys. Blank keeps the saved value; "clear" falls back to .env. */
 export async function integrationSettings(_: ActionState, fd: FormData) {
   return act(async () => {
-    const { actor } = await requireSuper()
+    const { actor } = await requireIntegrations()
     const { INTEGRATION_KEYS, saveIntegrations } = await import('@/modules/platform/integrations')
     const input: Record<string, string | null | undefined> = {}
     for (const field of Object.keys(INTEGRATION_KEYS)) {

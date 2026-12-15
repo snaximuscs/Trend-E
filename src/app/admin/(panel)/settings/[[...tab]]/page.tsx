@@ -4,6 +4,7 @@ import { db } from '@/lib/db'
 import { base, requireAdmin } from '@/lib/web'
 import { paymentMethod } from '@/locales/mn'
 import { qpayCreds, savedQPay } from '@/modules/payments/qpay'
+import { canManageIntegrations } from '@/modules/platform/integrations'
 import { HOME_SECTIONS, sectionsOf } from '@/modules/stores/sections'
 import { ActionForm, Submit } from '@/components/forms'
 import { IntegrationsForm } from '@/components/integrations-form'
@@ -19,9 +20,9 @@ export default async function Settings({ params }: { params: Promise<{ tab?: str
   if (!(tab in TABS)) notFound()
   // every signed-in member may manage their own password and sessions
   const ctx = await requireAdmin(tab === 'security' ? undefined : 'settings.manage')
-  // platform-wide keys: only a super admin sees or saves them
-  const superAdmin = ctx.user.isSuperAdmin
-  if (tab === 'integrations' && !superAdmin) notFound()
+  // platform-wide keys: a super admin or the owner of the main store
+  const keysAllowed = await canManageIntegrations(ctx.user)
+  if (tab === 'integrations' && !keysAllowed) notFound()
   const s = ctx.store
   const input = (name: keyof typeof s, label: string, type = 'text') => <label key={name} className="label">{label}<input className="input" type={type} name={name} defaultValue={String(s[name] ?? '')} /></label>
   const area = (name: keyof typeof s, label: string) => <label key={name} className="label sm:col-span-2">{label}<textarea className="input" name={name} defaultValue={String(s[name] ?? '')} rows={4} /></label>
@@ -34,7 +35,7 @@ export default async function Settings({ params }: { params: Promise<{ tab?: str
   return (
     <>
       <PageHead title="Тохиргоо"><Link className="btn" target="_blank" href={base(s.slug) || '/'}>Дэлгүүрээ харах</Link></PageHead>
-      <nav className="mb-4 flex flex-wrap gap-2">{Object.entries(TABS).filter(([k]) => k !== 'integrations' || superAdmin).map(([k, l]) => <Link key={k} className={`chip ${k === tab ? 'chip-on' : ''}`} href={`/admin/settings/${k}`}>{l}</Link>)}</nav>
+      <nav className="mb-4 flex flex-wrap gap-2">{Object.entries(TABS).filter(([k]) => k !== 'integrations' || keysAllowed).map(([k, l]) => <Link key={k} className={`chip ${k === tab ? 'chip-on' : ''}`} href={`/admin/settings/${k}`}>{l}</Link>)}</nav>
       <div className="max-w-4xl">
         {tab === 'general' && (
           <ActionForm action={save('general')} className="card grid gap-3 sm:grid-cols-2">

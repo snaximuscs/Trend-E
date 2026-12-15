@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { base, requireAdmin } from '@/lib/web'
 import type { Permission } from '@/lib/permissions'
+import { canManageIntegrations } from '@/modules/platform/integrations'
 import { getSetting } from '@/modules/platform/service'
 import { subscriptionState } from '@/modules/subscriptions/service'
 import { logoutAction } from '@/app/auth-actions'
@@ -25,8 +26,8 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const nav: NavGroup[] = NAV
     .map((g) => ({ title: g.title, items: g.items.filter(([, , p]) => ctx.can(p)).map(([h, l]) => [h, l] as [string, string]) }))
     .filter((g) => g.items.length)
-  // platform-wide login and SMS keys: super admins only
-  if (ctx.user.isSuperAdmin) nav.find((g) => g.title === 'Тохиргоо')?.items.splice(1, 0, ['/admin/settings/integrations', 'Нэвтрэлт & SMS'])
+  // platform-wide login and SMS keys: a super admin or the owner of the main store
+  if (await canManageIntegrations(ctx.user)) nav.find((g) => g.title === 'Тохиргоо')?.items.splice(1, 0, ['/admin/settings/integrations', 'Нэвтрэлт & SMS'])
   const [{ state }, announcement] = await Promise.all([subscriptionState(ctx.storeId), getSetting('announcement')])
   return (
     <Shell

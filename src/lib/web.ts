@@ -73,6 +73,14 @@ export async function requireSuper() {
   return { user, actor: await actorOf(user) }
 }
 
+/** Platform login/SMS keys: a super admin or the owner of the main store. */
+export async function requireIntegrations() {
+  const user = await currentUser()
+  const { canManageIntegrations } = await import('@/modules/platform/integrations')
+  if (!user || !(await canManageIntegrations(user))) nextNotFound()
+  return { user, actor: await actorOf(user) }
+}
+
 export const myStores = cache(async (userId: string) =>
   db.storeMember.findMany({
     where: { userId, disabled: false, store: { status: { not: 'ARCHIVED' } } },

@@ -103,3 +103,23 @@ describe('integration keys from the super-admin panel', () => {
     expect(await oauthEnabled('google')).toBe(false)
   })
 })
+
+describe('who may edit the platform keys', () => {
+  it('allows a super admin and the main store owner, not other owners or staff', async () => {
+    const { canManageIntegrations } = await import('@/modules/platform/integrations')
+    const { createStore, setMember } = await import('@/modules/stores/service')
+    const { env } = await import('@/lib/env')
+    const mk = (n: string, isSuperAdmin = false) => auth.createUser({ email: `${n}${uniq()}@example.test`, name: n, password: 'correct-horse-1', isSuperAdmin })
+    const actor = { name: 'test' }
+    const main = (await db.store.findUnique({ where: { slug: env.defaultStore } })) ?? await createStore(actor, { name: 'Main', slug: env.defaultStore, planKey: 'INTERNAL' })
+    const other = await createStore(actor, { name: 'Side', slug: `side-${uniq()}`, planKey: 'INTERNAL' })
+    const [sup, owner, staff, otherOwner] = await Promise.all([mk('sup', true), mk('own'), mk('stf'), mk('oth')])
+    await setMember(db, main.id, owner.id, 'STORE_OWNER')
+    await setMember(db, main.id, staff.id, 'STORE_ADMIN')
+    await setMember(db, other.id, otherOwner.id, 'STORE_OWNER')
+    expect(await canManageIntegrations(sup)).toBe(true)
+    expect(await canManageIntegrations(owner)).toBe(true)
+    expect(await canManageIntegrations(staff)).toBe(false)
+    expect(await canManageIntegrations(otherOwner)).toBe(false)
+  })
+})
