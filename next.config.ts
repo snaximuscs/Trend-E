@@ -3,13 +3,16 @@ import type { NextConfig } from 'next'
 const dev = process.env.NODE_ENV !== 'production'
 const domain = process.env.APP_DOMAIN
 
+// Cloudflare Web Analytics injects its beacon at the edge; allow only that script and its report endpoint.
+const cfInsights = { script: 'https://static.cloudflareinsights.com', report: 'https://cloudflareinsights.com' }
+
 const csp = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ''}`,
+  `script-src 'self' 'unsafe-inline' ${cfInsights.script}${dev ? " 'unsafe-eval'" : ''}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self'",
-  `connect-src 'self'${dev ? ' ws:' : ''}`,
+  `connect-src 'self' ${cfInsights.report}${dev ? ' ws:' : ''}`,
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "form-action 'self'",
@@ -18,7 +21,7 @@ const csp = [
 
 // Storefront paths served at the domain root belong to the primary store (read at build time).
 const primary = process.env.DEFAULT_STORE_SLUG || 'trend-shop'
-const SHOP = 'products|product|category|brand|search|new-arrivals|best-sellers|discounts|cart|checkout|wishlist|account|orders|track|contact|about|faq|privacy|terms|returns'
+const SHOP = 'products|product|category|brand|search|new-arrivals|best-sellers|discounts|cart|checkout|wishlist|account|orders|track|verify-phone|contact|about|faq|privacy|terms|returns'
 const STORE = '/store/:slug([a-z0-9-]{2,80})'
 
 const config: NextConfig = {

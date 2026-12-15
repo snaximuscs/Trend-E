@@ -7,15 +7,17 @@ import type { ActionState } from '@/lib/web'
 
 type Props = {
   action: (s: ActionState, fd: FormData) => Promise<ActionState>
-  subtotal: number; freeFrom: number | null; signedIn: boolean; pickupTime: boolean
+  subtotal: number; freeFrom: number | null; pickupTime: boolean
   methods: string[]
   zones: { method: string; city: string; district: string; fee: number; eta: string | null }[]
   pickups: { id: string; name: string; address: string; hours: string | null; instructions: string | null }[]
   defaults: Record<string, string>
+  phone: string; changePhone: string
 }
 
-export function CheckoutForm({ action, subtotal, freeFrom, signedIn, pickupTime, methods, zones, pickups, defaults }: Props) {
-  const [method, setMethod] = useState('PICKUP')
+export function CheckoutForm({ action, subtotal, freeFrom, pickupTime, methods, zones, pickups, defaults, phone, changePhone }: Props) {
+  // a saved address means the customer had it delivered last time: start there with it filled in
+  const [method, setMethod] = useState(defaults.city && zones.some((z) => z.method === 'DELIVERY' && z.city === defaults.city) ? 'DELIVERY' : 'PICKUP')
   const [city, setCity] = useState(defaults.city ?? '')
   const [district, setDistrict] = useState(defaults.district ?? '')
   const [pay, setPay] = useState(methods[0] ?? '')
@@ -42,7 +44,12 @@ export function CheckoutForm({ action, subtotal, freeFrom, signedIn, pickupTime,
         <h2 className="sm:col-span-2">Таны мэдээлэл</h2>
         {text('lastName', 'Овог', { autoComplete: 'family-name' })}
         {text('firstName', 'Нэр', { required: true, autoComplete: 'given-name' })}
-        {text('phone', 'Утасны дугаар', { required: true, inputMode: 'tel', autoComplete: 'tel' })}
+        <div className="label">Утасны дугаар
+          <p className="flex min-h-10 items-center gap-2 rounded-[.7rem] bg-bg px-3 text-sm font-normal text-ink">
+            <b className="tracking-wider">{phone}</b><span className="text-xs font-semibold text-ok">✓ Баталгаажсан</span>
+            <a href={changePhone} className="ml-auto text-xs text-primary hover:underline">Солих</a>
+          </p>
+        </div>
         {text('phone2', 'Нэмэлт утасны дугаар', { inputMode: 'tel' })}
         {text('email', 'И-мэйл хаяг', { type: 'email', autoComplete: 'email' })}
       </fieldset>
@@ -52,7 +59,12 @@ export function CheckoutForm({ action, subtotal, freeFrom, signedIn, pickupTime,
         <div className="flex flex-wrap gap-2 sm:col-span-2" role="radiogroup">
           {Object.entries(fulfillmentMethod).map(([k, label]) => (
             <label key={k} className={`chip cursor-pointer ${method === k ? 'chip-on' : ''}`}>
-              <input type="radio" name="fulfillmentMethod" value={k} checked={method === k} onChange={() => { setMethod(k); setCity(''); setDistrict('') }} className="sr-only" />{label}
+              <input type="radio" name="fulfillmentMethod" value={k} checked={method === k} onChange={() => {
+                setMethod(k)
+                // keep the saved city/district when the new method delivers there
+                const keep = zones.some((z) => z.method === k && z.city === defaults.city)
+                setCity(keep ? defaults.city : ''); setDistrict(keep ? defaults.district ?? '' : '')
+              }} className="sr-only" />{label}
             </label>
           ))}
         </div>
@@ -85,7 +97,7 @@ export function CheckoutForm({ action, subtotal, freeFrom, signedIn, pickupTime,
           {method === 'INTERCITY' && text('transportInfo', 'Унаа / илгээх мэдээлэл')}
           <label className="label sm:col-span-2">Дэлгэрэнгүй хаяг<textarea className="input" name="address" maxLength={500} defaultValue={defaults.address} /></label>
           {zone?.eta && <p className="text-sm text-muted sm:col-span-2">Хүргэх хугацаа: {zone.eta}</p>}
-          {signedIn && <label className="check sm:col-span-2"><input type="checkbox" name="saveAddress" value="1" />Хаягийг хадгалах</label>}
+          <label className="check sm:col-span-2"><input type="checkbox" name="saveAddress" value="1" defaultChecked />Энэ хаягийг дараагийн захиалгад хадгалах</label>
         </>}
         <label className="label sm:col-span-2">Нэмэлт тайлбар<textarea className="input" name="customerNote" maxLength={500} /></label>
       </div>

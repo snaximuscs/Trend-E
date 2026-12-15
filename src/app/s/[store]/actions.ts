@@ -5,7 +5,7 @@ import { db } from '@/lib/db'
 import { AppError, notFound } from '@/lib/errors'
 import { rateLimit } from '@/lib/rate-limit'
 import { phoneMn } from '@/lib/format'
-import { act, actorOf, base, CART_COOKIE, currentUser, fields, getCookie, getStore, int, meta, setCookie, str, type ActionState } from '@/lib/web'
+import { act, actorOf, base, CART_COOKIE, currentUser, fields, getCookie, getStore, int, meta, setCookie, str, verifiedPhone, type ActionState } from '@/lib/web'
 import { createCart, findCart, saveForLater, setItem } from '@/modules/cart/service'
 import { placeOrder, type CheckoutInput } from '@/modules/orders/service'
 import { submitReceipt } from '@/modules/payments/service'
@@ -68,13 +68,17 @@ export async function checkout(slug: string, key: string, _: ActionState, fd: Fo
   const state = await act(async () => {
     const { store, user, cart } = await cartFor(slug)
     await rateLimit(`checkout:${(await meta()).ip}`, 12, 600)
+    // the order goes to the number proven by SMS, never to one typed into the form
+    const phone = await verifiedPhone(user)
+    if (!phone) throw new AppError('Захиалга хийхийн өмнө утасны дугаараа баталгаажуулна уу.')
+    fd.set('phone', phone)
     const items = await db.cartItem.findMany({ where: { cartId: cart.id, saved: false } })
     const order = await placeOrder(store.id, { ...(fields(fd) as unknown as CheckoutInput), coupon: cart.coupon ?? undefined },
       items.map((i) => ({ variantId: i.variantId, quantity: i.quantity })),
       { idempotencyKey: key, actor: user ? await actorOf(user) : { name: 'Харилцагч' }, userId: user?.id, cartId: cart.id })
     await db.cart.update({ where: { id: cart.id }, data: { coupon: null } })
-    if (user && fd.get('saveAddress') && order.fulfillmentMethod !== 'PICKUP') {
-      const data = { city: order.city!, district: order.district ?? '', khoroo: order.khoroo ?? '', street: order.street ?? '', door: order.door, detail: order.address }
+    if (fd.get('saveAddress') && order.fulfillmentMethod !== 'PICKUP' && order.city) {
+      const data = { city: order.city, district: order.district ?? '', khoroo: order.khoroo ?? '', street: order.street ?? '', door: order.door, detail: order.address }
       if (!(await db.customerAddress.findFirst({ where: { customerId: order.customerId, ...data } }))) {
         await db.customerAddress.create({ data: { ...data, storeId: store.id, customerId: order.customerId } })
       }
@@ -174,5 +178,31 @@ export async function writeReview(slug: string, productId: string, _: ActionStat
       update: { rating, text, approved: false },
     })
     return 'Баярлалаа. Сэтгэгдэл шалгагдсаны дараа харагдана.'
+  })
+}
+
+/** Saves an address from the account page onto the customer record of the user's verified number. */
+export async function addAddress(slug: string, _: ActionState, fd: FormData) {
+  return act(async () => {
+    const store = await getStore(slug)
+    const user = await currentUser()
+    if (!user) throw new AppError('Нэвтэрнэ үү.')
+    const phone = await verifiedPhone(user)
+    if (!phone) throw new AppError('Эхлээд утасны дугаараа баталгаажуулна уу.')
+    const f = (k: string, max = 120) => str(fd, k).slice(0, max)
+    const data = { city: f('city', 60), district: f('district', 60), khoroo: f('khoroo', 60), street: f('street'), door: f('door', 40) || null, detail: f('detail', 500) || null }
+    if (!data.city || !data.district || !data.street) throw new AppError('Хот, дүүрэг, байр/гудамжаа оруулна уу.')
+    const [firstName, ...rest] = user.name.trim().split(/\s+/)
+    const customer = await db.customer.upsert({
+      where: { storeId_phone: { storeId: store.id, phone } },
+      create: { storeId: store.id, phone, firstName: firstName || user.name, lastName: rest.join(' '), email: user.email, userId: user.id },
+      update: {},
+    })
+    if (customer.userId && customer.userId !== user.id) throw new AppError('Энэ дугаар өөр бүртгэлтэй холбоотой байна.')
+    if (!customer.userId) await db.customer.update({ where: { id: customer.id }, data: { userId: user.id } })
+    if ((await db.customerAddress.count({ where: { customerId: customer.id } })) >= 10) throw new AppError('Хамгийн ихдээ 10 хаяг хадгална.')
+    await db.customerAddress.create({ data: { ...data, storeId: store.id, customerId: customer.id } })
+    revalidatePath('/', 'layout')
+    return 'Хаяг хадгалагдлаа.'
   })
 }

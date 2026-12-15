@@ -45,7 +45,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       </>}
       user={<>
         <Link className="btn btn-sm !hidden sm:!inline-flex" href="/admin/settings/security" title={ctx.roleName}>{ctx.user.name}</Link>
-        <form action={logoutAction}><button className="btn btn-sm">Гарах</button></form>
+        <form action={logoutAction}><input type="hidden" name="next" value="/admin/login" /><button className="btn btn-sm">Гарах</button></form>
       </>}
     >
       {announcement && <p className="card mb-4 bg-tint text-sm">{announcement}</p>}

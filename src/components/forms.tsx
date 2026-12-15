@@ -12,17 +12,29 @@ export function ActionForm({ action, children, className, reset, confirm, event,
 }) {
   const [state, run] = useActionState(action, {})
   const ref = useRef<HTMLFormElement>(null)
+  const typed = useRef<[HTMLInputElement, string, boolean][]>([])
   useEffect(() => {
     if (!state.ok) return
     if (reset) ref.current?.reset()
     if (event) window.dispatchEvent(new Event(event))
   }, [state, reset, event])
+  useEffect(() => {
+    if (!state.error) return
+    for (const [el, value, checked] of typed.current) { el.value = value; el.checked = checked }
+  }, [state])
   return (
     <form
       ref={ref}
       action={run}
       className={className}
-      onSubmit={(e) => { if (confirm && !window.confirm(confirm)) e.preventDefault() }}
+      onSubmit={(e) => {
+        if (confirm && !window.confirm(confirm)) return e.preventDefault()
+        // keep what was typed if the server says no; passwords and files are never restored
+        typed.current = [...e.currentTarget.elements]
+          .filter((el): el is HTMLInputElement => el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement)
+          .filter((el) => el.name && !['password', 'file', 'hidden', 'submit'].includes(el.type))
+          .map((el) => [el, el.value, el.checked])
+      }}
     >
       {children}
       {state.error && (

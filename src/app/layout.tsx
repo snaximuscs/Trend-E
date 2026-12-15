@@ -1,8 +1,11 @@
 import './globals.css'
 import type { Metadata, Viewport } from 'next'
-import { Manrope, Unbounded } from 'next/font/google'
+import { Manrope, Montserrat, Unbounded } from 'next/font/google'
 
 const display = Unbounded({ subsets: ['latin', 'cyrillic', 'cyrillic-ext'], variable: '--font-display', display: 'swap', weight: ['500', '700', '800'] })
+// Unbounded draws Ү/ү as a thin, narrow gamma. Montserrat's cyrillic-ext subset (U+0460-052F) sits in
+// front of it in the display stack, so only those extended letters (Ү, Ө, …) come from Montserrat.
+const ext = Montserrat({ subsets: ['cyrillic-ext'], variable: '--font-ext', display: 'swap', weight: ['600', '700', '800'], preload: false })
 const body = Manrope({ subsets: ['latin', 'cyrillic', 'cyrillic-ext'], variable: '--font-body', display: 'swap' })
 
 export const metadata: Metadata = {
@@ -16,7 +19,7 @@ export const dynamic = 'force-dynamic'
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="mn" className={`${display.variable} ${body.variable}`} suppressHydrationWarning>
+    <html lang="mn" className={`${display.variable} ${ext.variable} ${body.variable}`} suppressHydrationWarning>
       <body>{children}</body>
     </html>
   )

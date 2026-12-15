@@ -4,15 +4,13 @@ import { redirect } from 'next/navigation'
 import { cookies } from 'next/headers'
 import { db } from '@/lib/db'
 import { AppError } from '@/lib/errors'
-import { phoneMn } from '@/lib/format'
 import { decrypt, encrypt, newTotpSecret, randomToken, sha256, verifyTotp } from '@/lib/crypto'
 import { rateLimit } from '@/lib/rate-limit'
-import { act, CART_COOKIE, currentUser, fields, getCookie, meta, SESSION_COOKIE, setCookie, str, type ActionState } from '@/lib/web'
+import { act, CART_COOKIE, currentUser, fields, FLASH_COOKIE, getCookie, meta, safeNext, SESSION_COOKIE, setCookie, signedInTarget, str, verifiedPhone, type ActionState } from '@/lib/web'
+import { GUEST_PHONE_COOKIE } from '@/modules/auth/phone'
 import * as auth from '@/modules/auth/service'
 import { mergeCarts } from '@/modules/cart/service'
 
-/** Only same-site relative paths, so `next` cannot be used as an open redirect. */
-const safeNext = (v: string, d = '/account') => (/^\/(?![/\\])[\w\-/?=&%.]*$/.test(v) ? v : d)
 
 async function startSession(userId: string, token: string, maxAge: number) {
   await setCookie(SESSION_COOKIE, token, maxAge)
@@ -22,18 +20,18 @@ async function startSession(userId: string, token: string, maxAge: number) {
 }
 
 export async function loginAction(next: string, _: ActionState, fd: FormData): Promise<ActionState> {
-  let ok = false
+  let to = ''
   const state = await act(async () => {
     const r = await auth.login({ email: str(fd, 'email'), password: String(fd.get('password') ?? ''), code: str(fd, 'code'), remember: !!fd.get('remember') }, await meta())
     await startSession(r.user.id, r.token, r.maxAge)
-    ok = true
+    to = signedInTarget(r.user, next)
   })
-  if (ok) redirect(safeNext(next))
+  if (to) redirect(to)
   return state
 }
 
 export async function registerAction(next: string, _: ActionState, fd: FormData): Promise<ActionState> {
-  let ok = false
+  let to = ''
   const state = await act(async () => {
     const m = await meta()
     await rateLimit(`register:${m.ip}`, 5, 3600)
@@ -43,17 +41,21 @@ export async function registerAction(next: string, _: ActionState, fd: FormData)
     await auth.sendVerification(user)
     const s = await auth.createSession(user.id, false, m)
     await startSession(user.id, s.token, s.maxAge)
-    ok = true
+    to = signedInTarget({ phoneVerifiedAt: null }, next)
   })
-  if (ok) redirect(safeNext(next))
+  if (to) redirect(to)
   return state
 }
 
-export async function logoutAction() {
+/** Signs out and returns to `next` (the shop the visitor was in), with a short "signed out" notice. */
+export async function logoutAction(fd?: FormData) {
   const token = await getCookie(SESSION_COOKIE)
   if (token) await auth.logout(token)
-  ;(await cookies()).delete(SESSION_COOKIE)
-  redirect('/login')
+  const jar = await cookies()
+  jar.delete(SESSION_COOKIE)
+  jar.delete(GUEST_PHONE_COOKIE)
+  jar.set(FLASH_COOKIE, 'Та системээс гарлаа.', { path: '/', maxAge: 30, sameSite: 'lax' })
+  redirect(safeNext(fd instanceof FormData ? String(fd.get('next') ?? '') : '', '/login'))
 }
 
 export async function logoutAllAction() {
@@ -97,10 +99,9 @@ export async function updateProfile(_: ActionState, fd: FormData) {
       return 'Баталгаажуулах и-мэйл илгээлээ.'
     }
     const name = str(fd, 'name')
-    const phone = str(fd, 'phone')
     if (name.length < 2) throw new AppError('Нэрээ оруулна уу.')
-    if (phone && !phoneMn(phone)) throw new AppError('Утасны дугаар буруу байна.')
-    await db.user.update({ where: { id: user.id }, data: { name, phone: phoneMn(phone) } })
+    // the phone changes only through SMS verification
+    await db.user.update({ where: { id: user.id }, data: { name } })
     revalidatePath('/', 'layout')
   })
 }
@@ -108,7 +109,8 @@ export async function updateProfile(_: ActionState, fd: FormData) {
 export async function deleteAddress(id: string) {
   return act(async () => {
     const user = await me()
-    await db.customerAddress.deleteMany({ where: { id, customer: { userId: user.id } } })
+    const phone = await verifiedPhone(user)
+    await db.customerAddress.deleteMany({ where: { id, customer: { OR: [{ userId: user.id }, ...(phone ? [{ phone }] : [])] } } })
     revalidatePath('/', 'layout')
     return 'Устгалаа.'
   })

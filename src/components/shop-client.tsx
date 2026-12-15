@@ -1,8 +1,10 @@
 'use client'
 import Link from 'next/link'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { createPortal, useFormStatus } from 'react-dom'
 import { usePathname, useRouter } from 'next/navigation'
-import { Moon, Search, ShoppingBag, Sun, X } from 'lucide-react'
+import { CheckCircle2, ChevronDown, Heart, LogOut, Moon, Package, Search, ShoppingBag, Sun, UserRound, X } from 'lucide-react'
+import { logoutAction } from '@/app/auth-actions'
 import { money } from '@/lib/format'
 
 type Hit = { name: string; slug: string; price: number; image: string | null }
@@ -65,19 +67,30 @@ export function Drawer({ count, children }: { count: number; children: ReactNode
     window.addEventListener('keydown', key)
     return () => { window.removeEventListener('open-cart', show); window.removeEventListener('keydown', key) }
   }, [])
+  // no page scroll behind the open panel
+  useEffect(() => {
+    if (!open) return
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => { document.body.style.overflow = prev }
+  }, [open])
+  // render outside the blurred sticky header: backdrop-filter would trap a fixed panel inside the header box.
+  // The theme root keeps the shop's colours and dark/light mode.
+  const host = typeof document === 'undefined' ? null : document.querySelector('[data-theme-root]') ?? document.body
   return (
     <>
       <button className="btn relative !px-3" aria-label={`Сагс, ${count} бараа`} onClick={() => setOpen(true)}>
         <ShoppingBag size={20} />
         {count > 0 && <span key={count} className="enter absolute -top-2 -right-2 grid min-w-5 place-items-center rounded-full bg-primary px-1 text-xs text-white">{count}</span>}
       </button>
-      {open && (
+      {open && host && createPortal(
         <div className="fixed inset-0 z-50 bg-black/40" onClick={(e) => { if (e.target === e.currentTarget || (e.target as HTMLElement).closest('a')) setOpen(false) }}>
           <aside role="dialog" aria-modal="true" aria-label="Сагс" className="drawer ml-auto flex h-full w-[min(420px,100%)] flex-col gap-3 overflow-auto bg-surface p-5">
             <div className="flex items-center justify-between"><h2>Сагс</h2><button autoFocus className="btn btn-sm" aria-label="Хаах" onClick={() => setOpen(false)}><X size={16} /></button></div>
             {children}
           </aside>
-        </div>
+        </div>,
+        host,
       )}
     </>
   )
@@ -169,5 +182,73 @@ export function ThemeToggle({ dark: initial, className = '' }: { dark: boolean; 
       className={`grid size-10 cursor-pointer place-items-center rounded-full text-muted transition-[color,background-color,transform] duration-300 hover:bg-surface hover:text-primary active:scale-90 ${className}`}>
       <span key={String(dark)} className="grid animate-[pop_.4s_var(--spring)]">{dark ? <Sun size={18} /> : <Moon size={18} />}</span>
     </button>
+  )
+}
+
+/** Signed-in visitor: avatar button with account links and sign out. Closes on outside click and Escape. */
+export function UserMenu({ name, email, base }: { name: string; email: string; base: string }) {
+  const [open, setOpen] = useState(false)
+  const box = useRef<HTMLDivElement>(null)
+  const path = usePathname()
+  useEffect(() => setOpen(false), [path])
+  useEffect(() => {
+    if (!open) return
+    const out = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false) }
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
+    document.addEventListener('mousedown', out)
+    document.addEventListener('keydown', esc)
+    return () => { document.removeEventListener('mousedown', out); document.removeEventListener('keydown', esc) }
+  }, [open])
+  const initials = name.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase() || '?'
+  const item = 'flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors hover:bg-tint hover:text-primary'
+  return (
+    <div ref={box} className="relative">
+      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-haspopup="menu" aria-label="Миний бүртгэл"
+        className="flex h-10 cursor-pointer items-center gap-2 rounded-full pr-2 pl-1 text-sm font-semibold transition-colors hover:bg-surface">
+        <span className="grid size-8 place-items-center rounded-full bg-primary text-xs font-bold text-white">{initials}</span>
+        <span className="hidden max-w-28 truncate xl:inline">{name.split(/\s+/)[0]}</span>
+        <ChevronDown size={15} className={`text-muted transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
+      </button>
+      {open && (
+        <div role="menu" className="rise absolute right-0 z-40 mt-2 w-64 rounded-2xl border border-line bg-surface p-2 shadow-[0_24px_50px_-20px_rgb(20_18_31/.45)]">
+          <div className="border-b border-line px-3 pt-1 pb-3">
+            <p className="truncate font-semibold">{name}</p>
+            <p className="truncate text-xs text-muted">{email}</p>
+          </div>
+          <div className="grid py-1">
+            <Link role="menuitem" href={`${base}/account`} className={item}><UserRound size={17} />Миний бүртгэл</Link>
+            <Link role="menuitem" href={`${base}/orders`} className={item}><Package size={17} />Захиалгууд</Link>
+            <Link role="menuitem" href={`${base}/wishlist`} className={item}><Heart size={17} />Хадгалсан</Link>
+          </div>
+          <form action={logoutAction} className="border-t border-line pt-1">
+            <input type="hidden" name="next" value={base || '/'} />
+            <SignOut className={`${item} w-full cursor-pointer text-bad hover:!bg-[color-mix(in_srgb,var(--bad)_10%,transparent)] hover:!text-bad`} />
+          </form>
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** Sign-out submit with its own pending state, so a slow request is visible. */
+export function SignOut({ className = '' }: { className?: string }) {
+  const { pending } = useFormStatus()
+  return <button role="menuitem" disabled={pending} className={className}><LogOut size={17} />{pending ? 'Гарч байна…' : 'Гарах'}</button>
+}
+
+/** Shows the one-shot flash cookie as a toast, then clears it. */
+export function Flash({ text }: { text?: string }) {
+  const [shown, setShown] = useState(!!text)
+  useEffect(() => {
+    if (!text) return
+    document.cookie = 'ts_flash=; path=/; max-age=0'
+    const t = setTimeout(() => setShown(false), 3500)
+    return () => clearTimeout(t)
+  }, [text])
+  if (!text || !shown) return null
+  return (
+    <div role="status" className="rise fixed inset-x-0 bottom-20 z-50 mx-auto flex w-fit max-w-[90vw] items-center gap-2 rounded-full bg-night px-4 py-2.5 text-sm font-semibold text-white shadow-lg md:bottom-6">
+      <CheckCircle2 size={17} className="text-lime" />{text}
+    </div>
   )
 }

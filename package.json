@@ -21,6 +21,7 @@
     "admin:create": "tsx --env-file-if-exists=.env scripts/admin.ts create",
     "admin:recover": "tsx --env-file-if-exists=.env scripts/admin.ts recover",
     "secrets:generate": "node scripts/secrets.mjs",
+    "qpay:check": "tsx --env-file-if-exists=.env scripts/qpay-check.ts",
     "migrate:d1": "tsx --env-file-if-exists=.env scripts/migrate-d1.ts"
   },
   "dependencies": {

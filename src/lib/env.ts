@@ -19,6 +19,13 @@ export const env = {
     username: str('QPAY_USERNAME'), password: str('QPAY_PASSWORD'),
     invoiceCode: str('QPAY_INVOICE_CODE'),
   }),
+  /** verify.mn project key (Bearer vrf_…); server-side only. */
+  get verifyKey() { return str('VERIFY_API_KEY') },
+  /** Development only: a stand-in that verifies by itself when no key is set. Ignored in production. */
+  get verifyDev() { return str('VERIFY_DEV_MODE') === 'true' },
+  oauth: (p: 'google' | 'facebook') => p === 'google'
+    ? { id: str('GOOGLE_CLIENT_ID'), secret: str('GOOGLE_CLIENT_SECRET') }
+    : { id: str('FACEBOOK_APP_ID'), secret: str('FACEBOOK_APP_SECRET') },
   telegram: () => ({
     enabled: str('TELEGRAM_ENABLED') === 'true',
     token: str('TELEGRAM_BOT_TOKEN'), chatId: str('TELEGRAM_CHAT_ID'),

@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation'
 import { db } from '@/lib/db'
-import { base, CART_COOKIE, currentUser, getCookie, getStore } from '@/lib/web'
+import { base, CART_COOKIE, currentUser, getCookie, getStore, verifiedPhone, verifyHref } from '@/lib/web'
 import { money } from '@/lib/format'
 import { randomToken } from '@/lib/crypto'
 import { cartView, findCart } from '@/modules/cart/service'
@@ -17,16 +17,20 @@ export default async function CheckoutPage({ params }: { params: Promise<{ store
   const cart = await findCart(store.id, await getCookie(`${CART_COOKIE}_${store.id}`), user?.id)
   const view = cart ? await cartView(store.id, cart.id) : null
   if (!view?.count) redirect(`${base(slug)}/cart`)
+  // every purchase needs a phone proven by SMS (account or guest)
+  const phone = await verifiedPhone(user)
+  if (!phone) redirect(verifyHref(`${base(slug)}/checkout`))
   const [providers, zones, pickups, customer, qpay] = await Promise.all([
     db.paymentProvider.findMany({ where: { storeId: store.id, enabled: true } }),
     db.deliveryZone.findMany({ where: { storeId: store.id, active: true }, orderBy: [{ city: 'asc' }, { district: 'asc' }] }),
     db.pickupLocation.findMany({ where: { storeId: store.id, active: true } }),
-    user ? db.customer.findFirst({ where: { storeId: store.id, userId: user.id }, include: { addresses: { take: 1, orderBy: { id: 'desc' } } } }) : null,
+    // the verified number's customer first: its saved address follows the phone, signed in or not
+    db.customer.findFirst({ where: { storeId: store.id, OR: [{ phone }, ...(user ? [{ userId: user.id }] : [])] }, orderBy: { createdAt: 'asc' }, include: { addresses: { take: 1, orderBy: { id: 'desc' } } } }),
     qpayCreds(store.id),
   ])
   const a = customer?.addresses[0]
   const defaults = Object.fromEntries(Object.entries({
-    firstName: customer?.firstName ?? user?.name, lastName: customer?.lastName, phone: customer?.phone ?? user?.phone, email: customer?.email ?? user?.email,
+    firstName: customer?.firstName ?? user?.name, lastName: customer?.lastName, phone, email: customer?.email ?? user?.email,
     city: a?.city, district: a?.district, khoroo: a?.khoroo, street: a?.street, door: a?.door, address: a?.detail,
   }).filter((e): e is [string, string] => !!e[1]))
   const order = ['QPAY', 'BANK', 'PICKUP', 'COD', 'CASH']
@@ -37,7 +41,7 @@ export default async function CheckoutPage({ params }: { params: Promise<{ store
       <div>
         <h1 className="mb-4">Захиалга хийх</h1>
         {/* one idempotency key per rendered form: double submits return the same order */}
-        <CheckoutForm action={checkout.bind(null, slug, randomToken(24))} subtotal={view.subtotal} freeFrom={store.freeShippingFrom} signedIn={!!user}
+        <CheckoutForm action={checkout.bind(null, slug, randomToken(24))} subtotal={view.subtotal} freeFrom={store.freeShippingFrom} phone={phone} changePhone={`${base(slug)}/verify-phone?change=1&next=${encodeURIComponent(`${base(slug)}/checkout`)}`}
           pickupTime={store.pickupTimeEnabled} methods={methods} zones={zones} pickups={pickups} defaults={defaults} />
       </div>
       <aside className="card h-fit text-sm">

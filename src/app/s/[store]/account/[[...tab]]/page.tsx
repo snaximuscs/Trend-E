@@ -1,8 +1,9 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { BadgeCheck, ChevronRight, Heart, LogOut, MailWarning, MapPin, Package, ShieldCheck, UserRound } from 'lucide-react'
+import { BadgeCheck, ChevronRight, Heart, LogOut, MailWarning, MapPin, Package, Plus, ShieldCheck, Smartphone, UserRound } from 'lucide-react'
 import { db } from '@/lib/db'
-import { base, getStore, requireUser } from '@/lib/web'
+import { base, getStore, requireUser, verifiedPhone } from '@/lib/web'
+import { addAddress } from '../../actions'
 import { date, dateTime } from '@/lib/format'
 import { ActionForm, Submit } from '@/components/forms'
 import { SecurityPanel } from '@/components/security-panel'
@@ -19,9 +20,11 @@ export default async function Account({ params }: { params: Promise<{ store: str
   const current = tab?.[0] ?? 'profile'
   if (!TABS.some(([k]) => k === current)) notFound()
   const user = await requireUser(`${b}/account/${current}`)
+  const phone = await verifiedPhone(user)
+  const mine = { OR: [{ userId: user.id }, ...(phone ? [{ phone }] : [])] }
   const [addresses, orders, saved] = await Promise.all([
-    current === 'addresses' ? db.customerAddress.findMany({ where: { storeId: store.id, customer: { userId: user.id } } }) : [],
-    db.order.count({ where: { storeId: store.id, customer: { userId: user.id } } }),
+    current === 'addresses' ? db.customerAddress.findMany({ where: { storeId: store.id, customer: mine }, orderBy: { id: 'desc' } }) : [],
+    db.order.count({ where: { storeId: store.id, OR: [{ userId: user.id }, ...(phone ? [{ phone }] : [])] } }),
     db.wishlistItem.count({ where: { storeId: store.id, userId: user.id } }),
   ])
   const initials = user.name.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase()
@@ -51,6 +54,7 @@ export default async function Account({ params }: { params: Promise<{ store: str
           <Link href={`${b}/orders`} className="side-link"><Package size={18} strokeWidth={1.7} className="shrink-0" /><span className="flex-1">Миний захиалгууд</span><ChevronRight size={14} className="opacity-30" /></Link>
           <Link href={`${b}/wishlist`} className="side-link"><Heart size={18} strokeWidth={1.7} className="shrink-0" /><span className="flex-1">Хадгалсан бараа</span><ChevronRight size={14} className="opacity-30" /></Link>
           <form action={logoutAction} className="mt-1 border-t border-line pt-1">
+            <input type="hidden" name="next" value={b || '/'} />
             <button className="side-link w-full cursor-pointer text-bad"><LogOut size={18} strokeWidth={1.7} className="shrink-0" /><span className="flex-1 text-left">Гарах</span></button>
           </form>
         </nav>
@@ -62,6 +66,13 @@ export default async function Account({ params }: { params: Promise<{ store: str
 
         {current === 'profile' && (
           <div className="grid gap-4">
+            {!user.phoneVerifiedAt && (
+              <div className="flex flex-wrap items-center gap-3 rounded-[1.2rem] border border-primary/30 bg-tint p-4 text-sm">
+                <Smartphone size={20} className="shrink-0 text-primary" />
+                <p className="min-w-0 flex-1"><b>Утасны дугаар баталгаажаагүй байна.</b> Захиалга хийхэд шаардлагатай.</p>
+                <Link href={`${b}/verify-phone?next=${encodeURIComponent(`${b}/account`)}`} className="btn btn-primary btn-sm !rounded-full">Баталгаажуулах</Link>
+              </div>
+            )}
             {!user.emailVerifiedAt && (
               <div className="flex flex-wrap items-center gap-3 rounded-[1.2rem] border border-warn/30 bg-[color-mix(in_srgb,var(--warn)_8%,transparent)] p-4 text-sm">
                 <MailWarning size={20} className="shrink-0 text-warn" />
@@ -70,7 +81,13 @@ export default async function Account({ params }: { params: Promise<{ store: str
             )}
             <ActionForm action={updateProfile} className="panel grid gap-4 p-6 sm:grid-cols-2">
               <label className="label">Нэр<input className="input" name="name" defaultValue={user.name} required autoComplete="name" /></label>
-              <label className="label">Утас<input className="input" name="phone" defaultValue={user.phone ?? ''} inputMode="tel" autoComplete="tel" placeholder="9911 2233" /></label>
+              <div className="label">Утас
+                <p className="flex min-h-10 items-center gap-2 rounded-[.7rem] bg-bg px-3 text-sm font-normal text-ink">
+                  <span className="truncate tracking-wider">{user.phoneVerifiedAt ? user.phone : 'Баталгаажаагүй'}</span>
+                  {user.phoneVerifiedAt && <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-ok"><BadgeCheck size={15} />Баталгаажсан</span>}
+                  <Link href={`${b}/verify-phone?change=1&next=${encodeURIComponent(`${b}/account`)}`} className="ml-auto shrink-0 text-xs text-primary hover:underline">{user.phoneVerifiedAt ? 'Солих' : 'Баталгаажуулах'}</Link>
+                </p>
+              </div>
               <div className="label sm:col-span-2">И-мэйл
                 <p className="flex min-h-10 items-center gap-2 rounded-[.7rem] bg-bg px-3 text-sm font-normal text-ink">
                   <span className="truncate">{user.email}</span>
@@ -93,7 +110,7 @@ export default async function Account({ params }: { params: Promise<{ store: str
             {!addresses.length && (
               <div className="panel grid place-items-center gap-3 p-10 text-center sm:col-span-2">
                 <span className="grid size-12 place-items-center rounded-2xl bg-tint text-primary"><MapPin size={22} /></span>
-                <p className="text-muted">Хадгалсан хаяг алга. Захиалга хийхдээ &quot;Хаягийг хадгалах&quot;-ыг сонговол энд гарна.</p>
+                <p className="text-muted">Хадгалсан хаяг алга. Доороос нэмэх эсвэл захиалга хийхэд автоматаар хадгалагдана.</p>
               </div>
             )}
             {addresses.map((a) => (
@@ -103,6 +120,22 @@ export default async function Account({ params }: { params: Promise<{ store: str
                 <ActionForm action={deleteAddress.bind(null, a.id)} confirm="Хаягийг устгах уу?"><Submit className="btn btn-sm btn-danger">Устгах</Submit></ActionForm>
               </div>
             ))}
+            {phone ? (
+              <details className="panel group p-5 sm:col-span-2" open={!addresses.length}>
+                <summary className="flex cursor-pointer list-none items-center gap-2 font-semibold"><Plus size={18} className="text-primary transition-transform group-open:rotate-45" />Шинэ хаяг нэмэх</summary>
+                <ActionForm action={addAddress.bind(null, slug)} className="mt-4 grid gap-3 sm:grid-cols-2">
+                  <label className="label">Хот / Аймаг<input className="input" name="city" required maxLength={60} placeholder="Улаанбаатар" autoComplete="address-level1" /></label>
+                  <label className="label">Дүүрэг / Сум<input className="input" name="district" required maxLength={60} autoComplete="address-level2" /></label>
+                  <label className="label">Хороо / Баг<input className="input" name="khoroo" maxLength={60} /></label>
+                  <label className="label">Байр / Гудамж<input className="input" name="street" required maxLength={120} autoComplete="address-line1" /></label>
+                  <label className="label">Тоот<input className="input" name="door" maxLength={40} /></label>
+                  <label className="label sm:col-span-2">Дэлгэрэнгүй<textarea className="input" name="detail" maxLength={500} placeholder="Орц, давхар, код, тэмдэг" /></label>
+                  <div className="sm:col-span-2"><Submit className="btn btn-primary !rounded-full !px-6">Хаяг хадгалах</Submit></div>
+                </ActionForm>
+              </details>
+            ) : (
+              <p className="text-sm text-muted sm:col-span-2">Хаяг нэмэхийн тулд <Link className="text-primary" href={`${b}/verify-phone?next=${encodeURIComponent(`${b}/account/addresses`)}`}>утасаа баталгаажуулна уу</Link>.</p>
+            )}
           </div>
         )}
 

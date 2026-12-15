@@ -1,0 +1,84 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { db } from '@/lib/db'
+import { checkPhoneVerification, readGuestPhone, signGuestPhone, startPhoneVerification } from '@/modules/auth/phone'
+import { signInWith } from '@/modules/auth/oauth'
+import * as auth from '@/modules/auth/service'
+
+const uniq = () => `${Date.now()}${Math.floor(Math.random() * 1e6)}`
+const phone8 = () => `9${String(Math.floor(Math.random() * 1e7)).padStart(7, '0')}`
+
+afterEach(() => { vi.unstubAllEnvs(); vi.useRealTimers() })
+
+describe('guest phone cookie', () => {
+  it('accepts its own signature and rejects tampering or expiry', () => {
+    const v = signGuestPhone('99112233')
+    expect(readGuestPhone(v)).toBe('99112233')
+    expect(readGuestPhone(v.replace('99112233', '88112233'))).toBeNull()
+    expect(readGuestPhone(`${v}x`)).toBeNull()
+    expect(readGuestPhone(v, Date.now() + 3 * 3600_000)).toBeNull()
+    expect(readGuestPhone(undefined)).toBeNull()
+  })
+})
+
+describe('verify.mn phone verification', () => {
+  it('refuses to run without a key outside development mode', async () => {
+    vi.stubEnv('VERIFY_API_KEY', '')
+    vi.stubEnv('VERIFY_DEV_MODE', 'false')
+    await expect(startPhoneVerification('99112233', null)).rejects.toThrow(/тохируулаагүй/)
+  })
+
+  it('verifies once, stores the number on the account and cannot be replayed', async () => {
+    vi.stubEnv('VERIFY_API_KEY', '')
+    vi.stubEnv('VERIFY_DEV_MODE', 'true')
+    const user = await auth.createUser({ email: `p${uniq()}@example.test`, name: 'Phone', password: 'correct-horse-1' })
+    const phone = phone8()
+    const s = await startPhoneVerification(phone, user.id)
+    expect(s.text).toMatch(/^[A-Z2-9]{4}$/)
+    expect((await checkPhoneVerification(s.sessionId, user.id)).status).toBe('PENDING')
+    await db.phoneVerification.update({ where: { sessionId: s.sessionId }, data: { createdAt: new Date(Date.now() - 10_000) } })
+    // another visitor cannot use someone else's session
+    await expect(checkPhoneVerification(s.sessionId, null)).rejects.toThrow()
+    expect(await checkPhoneVerification(s.sessionId, user.id)).toEqual({ status: 'VERIFIED', phone })
+    await expect(checkPhoneVerification(s.sessionId, user.id)).rejects.toThrow(/ашиглагдсан/)
+    const u = await db.user.findUniqueOrThrow({ where: { id: user.id } })
+    expect(u.phone).toBe(phone)
+    expect(u.phoneVerifiedAt).not.toBeNull()
+    // the same number cannot be claimed by a second account
+    const other = await auth.createUser({ email: `q${uniq()}@example.test`, name: 'Other', password: 'correct-horse-1' })
+    await expect(startPhoneVerification(phone, other.id)).rejects.toThrow(/өөр бүртгэлд/)
+  })
+
+  it('rejects malformed numbers', async () => {
+    vi.stubEnv('VERIFY_DEV_MODE', 'true')
+    await expect(startPhoneVerification('12', null)).rejects.toThrow(/буруу/)
+  })
+})
+
+describe('social sign-in', () => {
+  const profile = (id: string, email: string | null, emailVerified = true) => ({ id, email, emailVerified, name: 'Social User' })
+
+  it('creates an account with a verified e-mail and signs the same identity in again', async () => {
+    const email = `g${uniq()}@example.test`
+    const a = await signInWith('google', profile(`g-${uniq()}`, email), {})
+    expect(a.user.email).toBe(email)
+    expect(a.user.emailVerifiedAt).not.toBeNull()
+    const id = (await db.oAuthAccount.findFirstOrThrow({ where: { userId: a.user.id } })).providerId
+    const b = await signInWith('google', profile(id, email), {})
+    expect(b.user.id).toBe(a.user.id)
+  })
+
+  it('never links by an unverified or missing e-mail', async () => {
+    const u = await auth.createUser({ email: `x${uniq()}@example.test`, name: 'X', password: 'correct-horse-1' })
+    await expect(signInWith('google', profile(`g-${uniq()}`, u.email, false), {})).rejects.toThrow()
+    await expect(signInWith('facebook', profile(`f-${uniq()}`, null, false), {})).rejects.toThrow()
+    expect(await db.oAuthAccount.count({ where: { userId: u.id } })).toBe(0)
+  })
+
+  it('keeps 2FA and staff accounts on their password', async () => {
+    const u = await auth.createUser({ email: `t${uniq()}@example.test`, name: 'T', password: 'correct-horse-1' })
+    await db.user.update({ where: { id: u.id }, data: { totpEnabled: true } })
+    await expect(signInWith('google', profile(`g-${uniq()}`, u.email), {})).rejects.toThrow(/нууц үг/)
+    const admin = await auth.createUser({ email: `s${uniq()}@example.test`, name: 'S', password: 'correct-horse-1', isSuperAdmin: true })
+    await expect(signInWith('facebook', profile(`f-${uniq()}`, admin.email), {})).rejects.toThrow(/нууц үг/)
+  })
+})

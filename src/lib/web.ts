@@ -9,9 +9,14 @@ import { env } from './env'
 import { AppError, forbidden } from './errors'
 import { ALL, type Permission } from './permissions'
 import { sessionUser } from '@/modules/auth/service'
+import { GUEST_PHONE_COOKIE, readGuestPhone } from '@/modules/auth/phone'
 import type { Actor } from '@/modules/audit'
 
 export const SESSION_COOKIE = 'ts_session'
+/** One-shot message shown after a redirect (e.g. "signed out"); readable by the page script that clears it. */
+export const FLASH_COOKIE = 'ts_flash'
+/** Only same-site relative paths, so `next` cannot be used as an open redirect. */
+export const safeNext = (v: string, d = '/account') => (/^\/(?![/\\])[\w\-/?=&%.]*$/.test(v) ? v : d)
 export const CART_COOKIE = 'ts_cart'
 export const STORE_COOKIE = 'ts_admin_store'
 
@@ -31,6 +36,25 @@ export const getCookie = async (name: string) => (await cookies()).get(name)?.va
 export const shopDark = async () => (await getCookie('theme')) !== 'light'
 
 export const currentUser = cache(async () => sessionUser(await getCookie(SESSION_COOKIE)))
+
+/** The phone this visitor proved by SMS: the account's verified number, else a guest's signed cookie. */
+export async function verifiedPhone(user?: { phone: string | null; phoneVerifiedAt: Date | null } | null) {
+  const u = user === undefined ? await currentUser() : user
+  if (u?.phoneVerifiedAt && u.phone) return u.phone
+  return readGuestPhone(await getCookie(GUEST_PHONE_COOKIE))
+}
+
+/** The store-local phone verification page, coming back to `next` afterwards. */
+export function verifyHref(next: string) {
+  const prefix = next.match(/^\/store\/[^/?#]+/)?.[0] ?? ''
+  return `${prefix}/verify-phone?next=${encodeURIComponent(next)}`
+}
+
+/** Shoppers prove their phone right after signing in; staff heading to a panel are not held up. */
+export function signedInTarget(user: { phoneVerifiedAt: Date | null }, next: string) {
+  const to = safeNext(next)
+  return user.phoneVerifiedAt || /^\/(admin|superadmin|store-admin)(\/|$)/.test(to) ? to : verifyHref(to)
+}
 
 export async function requireUser(next = '/account') {
   const user = await currentUser()

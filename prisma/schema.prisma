@@ -18,6 +18,7 @@ model User {
   isSuperAdmin    Boolean   @default(false)
   suspendedAt     DateTime?
   emailVerifiedAt DateTime?
+  phoneVerifiedAt DateTime?
   totpSecret      String? // encrypted
   totpEnabled     Boolean   @default(false)
   recoveryCodes   String?   @db.Text // JSON array of sha256
@@ -28,6 +29,35 @@ model User {
   logins      LoginHistory[]
   memberships StoreMember[]
   customers   Customer[]
+  oauth       OAuthAccount[]
+}
+
+/// A Google or Facebook identity linked to a user.
+model OAuthAccount {
+  id         String   @id @default(cuid())
+  userId     String
+  provider   String // GOOGLE | FACEBOOK
+  providerId String
+  email      String?
+  createdAt  DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerId])
+  @@index([userId])
+}
+
+/// One verify.mn SMS session. Used once: usedAt is set when the verified phone is applied.
+model PhoneVerification {
+  id        String    @id @default(cuid())
+  sessionId String    @unique
+  userId    String?
+  phone     String
+  text      String
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([phone, createdAt])
 }
 
 model Session {
@@ -71,32 +101,32 @@ model LoginHistory {
 
 // ───────────────────────── tenancy and access ─────────────────────────
 model Store {
-  id          String    @id @default(cuid())
-  slug        String    @unique
-  name        String
-  status      String    @default("ACTIVE") // ACTIVE | SUSPENDED | ARCHIVED
-  createdAt   DateTime  @default(now())
+  id        String   @id @default(cuid())
+  slug      String   @unique
+  name      String
+  status    String   @default("ACTIVE") // ACTIVE | SUSPENDED | ARCHIVED
+  createdAt DateTime @default(now())
 
   // branding and configuration (one row per store, editable by the owner)
-  description    String?  @db.Text
+  description    String? @db.Text
   logoId         String?
   faviconId      String?
-  primaryColor   String   @default("#7651E8")
-  secondaryColor String   @default("#F1ECFF")
+  primaryColor   String  @default("#7651E8")
+  secondaryColor String  @default("#F1ECFF")
   phone          String?
   email          String?
-  address        String?  @db.Text
+  address        String? @db.Text
   workingHours   String?
   facebookUrl    String?
   instagramUrl   String?
   tiktokUrl      String?
-  aboutText      String?  @db.Text
-  termsText      String?  @db.Text
-  privacyText    String?  @db.Text
-  returnsText    String?  @db.Text
-  faqText        String?  @db.Text
+  aboutText      String? @db.Text
+  termsText      String? @db.Text
+  privacyText    String? @db.Text
+  returnsText    String? @db.Text
+  faqText        String? @db.Text
   seoTitle       String?
-  seoDescription String?  @db.Text
+  seoDescription String? @db.Text
 
   allowNegativeStock Boolean @default(false)
   pickupTimeEnabled  Boolean @default(true)
@@ -136,15 +166,15 @@ model RolePermission {
 }
 
 model StoreMember {
-  id        String    @id @default(cuid())
+  id        String   @id @default(cuid())
   storeId   String
   userId    String
   roleId    String
-  disabled  Boolean   @default(false)
-  createdAt DateTime  @default(now())
-  store     Store     @relation(fields: [storeId], references: [id], onDelete: Cascade)
-  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  role      Role      @relation(fields: [roleId], references: [id])
+  disabled  Boolean  @default(false)
+  createdAt DateTime @default(now())
+  store     Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role      Role     @relation(fields: [roleId], references: [id])
 
   @@unique([storeId, userId])
   @@index([userId])
@@ -169,15 +199,15 @@ model SubscriptionPlan {
 }
 
 model Subscription {
-  id        String           @id @default(cuid())
-  storeId   String           @unique
-  planId    String
-  status    String           @default("ACTIVE") // TRIAL | ACTIVE | CANCELLED
-  cycle     String           @default("MONTHLY")
-  startsAt  DateTime         @default(now())
-  endsAt    DateTime? // null = never expires
-  store     Store            @relation(fields: [storeId], references: [id], onDelete: Cascade)
-  plan      SubscriptionPlan @relation(fields: [planId], references: [id])
+  id       String           @id @default(cuid())
+  storeId  String           @unique
+  planId   String
+  status   String           @default("ACTIVE") // TRIAL | ACTIVE | CANCELLED
+  cycle    String           @default("MONTHLY")
+  startsAt DateTime         @default(now())
+  endsAt   DateTime? // null = never expires
+  store    Store            @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  plan     SubscriptionPlan @relation(fields: [planId], references: [id])
 }
 
 model BillingInvoice {
@@ -221,27 +251,27 @@ model Brand {
 }
 
 model Product {
-  id            String    @id @default(cuid())
-  storeId       String
-  name          String
-  slug          String
-  categoryId    String?
-  brandId       String?
-  summary       String?
-  description   String?   @db.Text
-  specs         String?   @db.Text // "Key: value" per line
-  price         Int // MNT, whole tugrik
-  salePrice     Int?
-  saleStartsAt  DateTime?
-  saleEndsAt    DateTime?
-  tags          String?
-  status        String    @default("ACTIVE") // ACTIVE | DRAFT | ARCHIVED
-  featured      Boolean   @default(false)
-  seoTitle      String?
-  seoDesc       String?
-  soldCount     Int       @default(0)
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  id           String    @id @default(cuid())
+  storeId      String
+  name         String
+  slug         String
+  categoryId   String?
+  brandId      String?
+  summary      String?
+  description  String?   @db.Text
+  specs        String?   @db.Text // "Key: value" per line
+  price        Int // MNT, whole tugrik
+  salePrice    Int?
+  saleStartsAt DateTime?
+  saleEndsAt   DateTime?
+  tags         String?
+  status       String    @default("ACTIVE") // ACTIVE | DRAFT | ARCHIVED
+  featured     Boolean   @default(false)
+  seoTitle     String?
+  seoDesc      String?
+  soldCount    Int       @default(0)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
 
   variants ProductVariant[]
   images   ProductImage[]
@@ -253,7 +283,7 @@ model Product {
 
 // Every product has at least one variant; SKU, stock and cost live here.
 model ProductVariant {
-  id        String   @id @default(cuid())
+  id        String      @id @default(cuid())
   storeId   String
   productId String
   sku       String
@@ -263,9 +293,9 @@ model ProductVariant {
   option    String? // material / model / capacity
   price     Int? // overrides product price
   cost      Int?
-  active    Boolean  @default(true)
+  active    Boolean     @default(true)
   imageId   String?
-  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  product   Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
   inventory Inventory[]
 
   @@unique([storeId, sku])
@@ -380,17 +410,17 @@ model PurchaseOrder {
 
 // ───────────────────────── customers and carts ─────────────────────────
 model Customer {
-  id        String   @id @default(cuid())
+  id        String            @id @default(cuid())
   storeId   String
   userId    String?
   firstName String
-  lastName  String   @default("")
+  lastName  String            @default("")
   phone     String
   email     String?
   tags      String?
-  note      String?  @db.Text
-  createdAt DateTime @default(now())
-  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  note      String?           @db.Text
+  createdAt DateTime          @default(now())
+  user      User?             @relation(fields: [userId], references: [id], onDelete: SetNull)
   addresses CustomerAddress[]
   orders    Order[]
 
@@ -457,31 +487,31 @@ model StoreCounter {
 }
 
 model Order {
-  id                String    @id @default(cuid())
+  id                String  @id @default(cuid())
   storeId           String
   number            String
-  trackingToken     String    @unique
+  trackingToken     String  @unique
   idempotencyKey    String
   customerId        String
   userId            String?
-  source            String    @default("WEBSITE")
-  status            String    @default("PENDING")
-  paymentStatus     String    @default("UNPAID")
+  source            String  @default("WEBSITE")
+  status            String  @default("PENDING")
+  paymentStatus     String  @default("UNPAID")
   fulfillmentMethod String
-  fulfillmentStatus String    @default("PENDING")
+  fulfillmentStatus String  @default("PENDING")
   paymentMethod     String
 
-  firstName  String
-  lastName   String  @default("")
-  phone      String
-  phone2     String?
-  email      String?
-  city       String?
-  district   String?
-  khoroo     String?
-  street     String?
-  door       String?
-  address    String? @db.Text
+  firstName    String
+  lastName     String  @default("")
+  phone        String
+  phone2       String?
+  email        String?
+  city         String?
+  district     String?
+  khoroo       String?
+  street       String?
+  door         String?
+  address      String? @db.Text
   customerNote String? @db.Text
 
   pickupLocationId String?
@@ -498,10 +528,10 @@ model Order {
 
   assigneeId String?
   courierId  String?
-  stockState String    @default("RESERVED") // RESERVED | SHIPPED | RELEASED | RETURNED
-  version    Int       @default(0)
-  createdAt  DateTime  @default(now())
-  updatedAt  DateTime  @updatedAt
+  stockState String   @default("RESERVED") // RESERVED | SHIPPED | RELEASED | RETURNED
+  version    Int      @default(0)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
 
   customer Customer       @relation(fields: [customerId], references: [id])
   items    OrderItem[]
@@ -579,18 +609,18 @@ model Payment {
 }
 
 model ProviderInvoice {
-  id         String    @id @default(cuid())
+  id         String   @id @default(cuid())
   storeId    String
   orderId    String
   provider   String // QPAY
   externalId String
   amount     Int
-  qrImage    String?   @db.Text
-  links      String?   @db.Text
-  status     String    @default("OPEN") // OPEN | PAID | EXPIRED
-  callback   String    @unique
-  lastError  String?   @db.Text
-  createdAt  DateTime  @default(now())
+  qrImage    String?  @db.Text
+  links      String?  @db.Text
+  status     String   @default("OPEN") // OPEN | PAID | EXPIRED
+  callback   String   @unique
+  lastError  String?  @db.Text
+  createdAt  DateTime @default(now())
   expiresAt  DateTime
 
   @@unique([provider, externalId])
@@ -648,20 +678,20 @@ model PickupLocation {
 }
 
 model Coupon {
-  id           String    @id @default(cuid())
-  storeId      String
-  code         String
-  type         String // PERCENT | FIXED | FREE_SHIPPING
-  value        Int       @default(0)
-  minTotal     Int       @default(0)
-  maxDiscount  Int?
-  usageLimit   Int?
-  perCustomer  Int?
-  used         Int       @default(0)
-  firstOrder   Boolean   @default(false)
-  startsAt     DateTime?
-  endsAt       DateTime?
-  active       Boolean   @default(true)
+  id          String    @id @default(cuid())
+  storeId     String
+  code        String
+  type        String // PERCENT | FIXED | FREE_SHIPPING
+  value       Int       @default(0)
+  minTotal    Int       @default(0)
+  maxDiscount Int?
+  usageLimit  Int?
+  perCustomer Int?
+  used        Int       @default(0)
+  firstOrder  Boolean   @default(false)
+  startsAt    DateTime?
+  endsAt      DateTime?
+  active      Boolean   @default(true)
 
   @@unique([storeId, code])
 }

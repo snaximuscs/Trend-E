@@ -1,5 +1,5 @@
-// QPay merchant V2. Endpoints and request fields follow developer.qpay.mn; response field names were not
-// published on the pages available while writing this, so verify them in the sandbox before going live.
+// QPay merchant V2 (developer.qpay.mn, Merchant V2). Checked against merchant-sandbox.qpay.mn:
+// /auth/token, /invoice, /payment/check. `npm run qpay:check` repeats that check with your own .env.
 // Every unexpected shape fails closed: an order is only paid after /payment/check reports PAID rows.
 import { db, transaction } from '@/lib/db'
 import { env } from '@/lib/env'
@@ -22,32 +22,43 @@ export async function qpayCreds(storeId: string): Promise<QPayCreds | null> {
   return null
 }
 
+// Tokens live in memory only (QPay's advice); keyed by endpoint and merchant so sandbox and live never mix.
 const tokens = new Map<string, { value: string; until: number }>()
 
-async function call<T>(c: QPayCreds, path: string, body: unknown, retried = false): Promise<T> {
-  let t = tokens.get(c.username)
-  if (!t || t.until < Date.now()) {
-    const res = await fetch(`${c.baseUrl}/auth/token`, {
-      method: 'POST', signal: AbortSignal.timeout(15_000),
-      headers: { authorization: `Basic ${Buffer.from(`${c.username}:${c.password}`).toString('base64')}` },
-    })
-    const json = (await res.json().catch(() => ({}))) as { access_token?: string }
-    if (!res.ok || !json.access_token) throw new AppError('QPay нэвтрэлт амжилтгүй. Тохиргоогоо шалгана уу.', 502)
-    t = { value: json.access_token, until: Date.now() + 10 * 60_000 }
-    tokens.set(c.username, t)
-  }
-  const res = await fetch(`${c.baseUrl}${path}`, {
+async function token(c: QPayCreds) {
+  const key = `${c.baseUrl}|${c.username}`
+  const t = tokens.get(key)
+  if (t && t.until > Date.now()) return t.value
+  const res = await fetch(`${c.baseUrl}/auth/token`, {
     method: 'POST', signal: AbortSignal.timeout(15_000),
-    headers: { authorization: `Bearer ${t.value}`, 'content-type': 'application/json' },
-    body: JSON.stringify(body),
+    headers: { authorization: `Basic ${Buffer.from(`${c.username}:${c.password}`).toString('base64')}` },
+  })
+  const json = (await res.json().catch(() => ({}))) as { access_token?: string; expires_in?: number; message?: string }
+  if (!res.ok || !json.access_token) throw new AppError(`QPay нэвтрэлт амжилтгүй (${json.message ?? res.status}). Тохиргоогоо шалгана уу.`, 502)
+  // expires_in is a Unix timestamp in seconds, not a duration; renew a minute early
+  const until = json.expires_in && json.expires_in > 1e9 ? json.expires_in * 1000 - 60_000 : Date.now() + 10 * 60_000
+  tokens.set(key, { value: json.access_token, until: Math.min(until, Date.now() + 23 * 3600_000) })
+  return json.access_token
+}
+
+/** One request; on 401/403 the cached token is dropped and the request is sent once more, as QPay asks. */
+export async function call<T>(c: QPayCreds, path: string, body?: unknown, method = 'POST', retried = false): Promise<T> {
+  const res = await fetch(`${c.baseUrl}${path}`, {
+    method, signal: AbortSignal.timeout(15_000),
+    headers: { authorization: `Bearer ${await token(c)}`, 'content-type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
   })
   if ((res.status === 401 || res.status === 403) && !retried) {
-    tokens.delete(c.username)
-    return call(c, path, body, true)
+    tokens.delete(`${c.baseUrl}|${c.username}`)
+    return call(c, path, body, method, true)
   }
-  if (!res.ok) throw new AppError(`QPay алдаа буцаалаа (${res.status}).`, 502)
-  return res.json() as Promise<T>
+  const json = (await res.json().catch(() => ({}))) as T & { message?: string }
+  if (!res.ok) throw new AppError(`QPay алдаа буцаалаа (${res.status}${json.message ? ` ${json.message}` : ''}).`, 502)
+  return json
 }
+
+/** Invoice fields must not carry special characters. */
+const plain = (v: string) => v.replace(/[^A-Za-z0-9 ]/g, '')
 
 export async function createInvoice(storeId: string, orderId: string) {
   const o = await db.order.findFirst({ where: { id: orderId, storeId } })
@@ -59,15 +70,16 @@ export async function createInvoice(storeId: string, orderId: string) {
   const c = await qpayCreds(storeId)
   if (!c) throw new AppError('QPay тохируулаагүй байна.')
   const callback = randomToken(24)
-  const r = await call<{ invoice_id?: string; qr_image?: string; urls?: { name: string; link: string }[] }>(c, '/invoice', {
-    invoice_code: c.invoiceCode, sender_invoice_no: `${o.number}-${callback.slice(0, 6)}`, invoice_receiver_code: o.phone,
-    invoice_description: o.number, amount: due, callback_url: `${env.appUrl}/api/v1/payments/qpay/callback/${callback}`,
+  const r = await call<{ invoice_id?: string; qr_image?: string; qPay_shortUrl?: string; urls?: { name: string; link: string }[] }>(c, '/invoice', {
+    invoice_code: c.invoiceCode, sender_invoice_no: plain(`${o.number}${callback.slice(0, 6)}`).slice(0, 45), invoice_receiver_code: o.phone,
+    invoice_description: plain(`Order ${o.number}`).slice(0, 255), amount: due, callback_url: `${env.appUrl}/api/v1/payments/qpay/callback/${callback}`,
   })
   if (!r.invoice_id) throw new AppError('QPay нэхэмжлэх үүсгэж чадсангүй.', 502)
   return db.providerInvoice.create({
     data: {
       storeId, orderId, provider: 'QPAY', externalId: r.invoice_id, amount: due, callback,
-      qrImage: r.qr_image, links: JSON.stringify((r.urls ?? []).map((u) => ({ name: u.name, link: u.link }))),
+      qrImage: r.qr_image,
+      links: JSON.stringify([...(r.qPay_shortUrl ? [{ name: 'qPay', link: r.qPay_shortUrl }] : []), ...(r.urls ?? []).map((u) => ({ name: u.name, link: u.link }))]),
       expiresAt: new Date(Date.now() + 3600_000),
     },
   })

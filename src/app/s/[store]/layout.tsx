@@ -2,10 +2,10 @@ import Link from 'next/link'
 import type { Metadata } from 'next'
 import { Heart, Home, LayoutGrid, Search, ShoppingBag, UserRound } from 'lucide-react'
 import { db } from '@/lib/db'
-import { base, CART_COOKIE, currentUser, getCookie, getStore, shopDark } from '@/lib/web'
+import { base, CART_COOKIE, currentUser, FLASH_COOKIE, getCookie, getStore, shopDark } from '@/lib/web'
 import { money } from '@/lib/format'
 import { cartView, findCart } from '@/modules/cart/service'
-import { Drawer, Reveal, SearchBox, ThemeToggle } from '@/components/shop-client'
+import { Drawer, Flash, Reveal, SearchBox, ThemeToggle, UserMenu } from '@/components/shop-client'
 import { CartLines } from '@/components/cart-lines'
 import { Empty } from '@/components/ui'
 
@@ -42,6 +42,7 @@ export default async function ShopLayout({ children, params }: P & { children: R
     <div data-theme-root style={{ ['--primary' as string]: hex(store.primaryColor, '#7651e8'), ['--tint-light' as string]: hex(store.secondaryColor, '#f1ecff') }} className={`shop flex min-h-dvh flex-col pb-16 md:pb-0 ${dark ? 'dark' : ''}`}>
       {announcement?.value && <p className="bg-primary px-4 py-1.5 text-center text-sm text-white">{announcement.value}</p>}
       <Reveal />
+      <Flash text={await getCookie(FLASH_COOKIE)} />
       <header className="sticky top-0 z-30 border-b border-line/70 bg-[var(--shop-glass)] backdrop-blur-xl">
         <div className="wrap grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2 py-3 md:grid-cols-[auto_1fr_auto]">
           <Link href={b || '/'} className="display flex min-w-0 items-center gap-2.5 text-lg font-extrabold">
@@ -50,7 +51,9 @@ export default async function ShopLayout({ children, params }: P & { children: R
           </Link>
           <div className="col-span-2 row-start-2 md:col-span-1 md:row-start-auto md:mx-auto md:w-full md:max-w-xl"><SearchBox slug={slug} base={b} /></div>
           <div className="flex items-center justify-end gap-1">
-            <Link className="hidden h-10 items-center gap-2 rounded-full px-3 text-sm font-semibold text-muted transition-colors hover:bg-surface hover:text-primary md:flex" href={account}><UserRound size={18} /><span className="hidden xl:inline">Бүртгэл</span></Link>
+            {user
+              ? <span className="hidden md:block"><UserMenu name={user.name} email={user.email} base={b} /></span>
+              : <Link className="hidden h-10 items-center gap-2 rounded-full px-3 text-sm font-semibold text-muted transition-colors hover:bg-surface hover:text-primary md:flex" href={account}><UserRound size={18} />Нэвтрэх</Link>}
             <Link className="hidden h-10 items-center gap-2 rounded-full px-3 text-sm font-semibold text-muted transition-colors hover:bg-surface hover:text-primary sm:flex" href={`${b}/wishlist`}><Heart size={18} /><span className="hidden xl:inline">Хадгалсан</span></Link>
             <ThemeToggle dark={dark} />
             <Drawer count={view?.count ?? 0}>
@@ -108,7 +111,7 @@ export default async function ShopLayout({ children, params }: P & { children: R
       </footer>
 
       <nav aria-label="Үндсэн цэс" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-line bg-surface text-[11px] md:hidden">
-        {([[b || '/', Home, 'Нүүр'], [`${b}/products`, LayoutGrid, 'Ангилал'], [`${b}/search`, Search, 'Хайлт'], [`${b}/cart`, ShoppingBag, 'Сагс'], [account, UserRound, 'Бүртгэл']] as const).map(([href, Icon, label]) => (
+        {([[b || '/', Home, 'Нүүр'], [`${b}/products`, LayoutGrid, 'Ангилал'], [`${b}/search`, Search, 'Хайлт'], [`${b}/cart`, ShoppingBag, 'Сагс'], [account, UserRound, user ? 'Бүртгэл' : 'Нэвтрэх']] as const).map(([href, Icon, label]) => (
           <Link key={label} href={href} className="grid min-h-14 place-items-center content-center gap-0.5"><Icon size={20} />{label}</Link>
         ))}
       </nav>
