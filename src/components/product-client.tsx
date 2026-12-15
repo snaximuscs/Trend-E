@@ -3,6 +3,7 @@ import { useRef, useState } from 'react'
 import { ActionForm, Submit } from './forms'
 import { money } from '@/lib/format'
 import type { ActionState } from '@/lib/web'
+import { mediaUrl } from '@/lib/media-url'
 
 export type VariantView = {
   id: string; sku: string; color: string | null; size: string | null; option: string | null
@@ -44,14 +45,14 @@ export function ProductBuy({ name, images, variants, action }: {
           onMouseMove={(e) => { const r = e.currentTarget.getBoundingClientRect(); setZoom(`${((e.clientX - r.left) / r.width) * 100}% ${((e.clientY - r.top) / r.height) * 100}%`) }}
           onMouseLeave={() => setZoom(null)}
         >
-          {shot ? <img key={shot} src={`/media/${shot}`} alt={name} draggable={false} className="enter max-h-full max-w-full touch-pan-y object-contain transition-transform duration-200" style={zoom ? { transform: 'scale(1.8)', transformOrigin: zoom } : undefined} />
+          {shot ? <img key={shot} src={mediaUrl(shot)} alt={name} draggable={false} className="enter max-h-full max-w-full touch-pan-y object-contain transition-transform duration-200" style={zoom ? { transform: 'scale(1.8)', transformOrigin: zoom } : undefined} />
             : <span className="text-muted">Зураг байхгүй</span>}
         </div>
         {images.length > 1 && (
           <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
             {images.map((id, i) => (
               <button key={id} type="button" onClick={() => setShot(id)} aria-label={`${i + 1}-р зураг`} aria-pressed={shot === id} className={`size-18 shrink-0 rounded-xl border-2 bg-surface p-1 ${shot === id ? 'border-primary' : 'border-line'}`}>
-                <img src={`/media/${id}?thumb=1`} alt="" loading="lazy" className="size-full object-contain" />
+                <img src={mediaUrl(id, true)} alt="" loading="lazy" className="size-full object-contain" />
               </button>
             ))}
           </div>

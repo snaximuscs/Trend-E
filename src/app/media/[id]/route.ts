@@ -5,7 +5,9 @@ import { currentUser, myStores } from '@/lib/web'
 import { mediaPath } from '@/modules/media/service'
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const m = await db.mediaFile.findUnique({ where: { id: (await params).id } })
+  // public links end in .webp so Cloudflare caches them; the id is the part before it
+  const id = (await params).id.replace(/\.webp$/, '')
+  const m = await db.mediaFile.findUnique({ where: { id } })
   if (!m) return new Response(null, { status: 404 })
   if (m.isPrivate) {
     // payment receipts: only staff of the owning store who may see payments

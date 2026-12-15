@@ -6,6 +6,7 @@ import { usePathname, useRouter } from 'next/navigation'
 import { CheckCircle2, ChevronDown, Heart, LogOut, Moon, Package, Search, ShoppingBag, Sun, UserRound, X } from 'lucide-react'
 import { logoutAction } from '@/app/auth-actions'
 import { money } from '@/lib/format'
+import { mediaUrl } from '@/lib/media-url'
 
 type Hit = { name: string; slug: string; price: number; image: string | null }
 
@@ -44,7 +45,7 @@ export function SearchBox({ slug, base }: { slug: string; base: string }) {
           {q.trim().length >= 2
             ? hits.map((h) => (
               <Link key={h.slug} href={`${base}/product/${h.slug}`} onClick={() => setOpen(false)} className="flex items-center gap-3 rounded-xl p-2 hover:bg-tint">
-                {h.image ? <img src={`/media/${h.image}?thumb=1`} alt="" width={40} height={40} className="size-10 rounded-lg object-contain" /> : <span className="size-10" />}
+                {h.image ? <img src={mediaUrl(h.image, true)} alt="" width={40} height={40} className="size-10 rounded-lg object-contain" /> : <span className="size-10" />}
                 <span className="flex-1 text-sm">{h.name}</span><b className="text-sm">{money(h.price)}</b>
               </Link>))
             : <>
@@ -140,7 +141,7 @@ export function RecentlyViewed({ slug, base, current }: { slug: string; base: st
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         {items.map((h) => (
           <Link key={h.slug} href={`${base}/product/${h.slug}`} className="card !p-3 text-sm">
-            {h.image && <img src={`/media/${h.image}?thumb=1`} alt={h.name} loading="lazy" className="mx-auto h-28 object-contain" />}
+            {h.image && <img src={mediaUrl(h.image, true)} alt={h.name} loading="lazy" className="mx-auto h-28 object-contain" />}
             <p className="mt-2 line-clamp-2">{h.name}</p><b>{money(h.price)}</b>
           </Link>
         ))}

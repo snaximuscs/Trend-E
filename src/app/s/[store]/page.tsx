@@ -8,6 +8,7 @@ import { currentPrice } from '@/modules/products/service'
 import { cardInclude, ProductGrid, visible, type CardProduct } from '@/components/catalog'
 import { Carousel, RecentlyViewed } from '@/components/shop-client'
 import { HOME_SECTIONS, sectionsOf } from '@/modules/stores/sections'
+import { mediaUrl } from '@/lib/media-url'
 
 // one family: soft violet steps plus the lime accent
 const TILES = ['#c9bbff', '#d4ff3a', '#ab97ff', '#ece6ff']
@@ -19,8 +20,11 @@ export default async function Home({ params }: { params: Promise<{ store: string
   const now = new Date()
   const where = visible(store.id)
   const list = (extra: object, orderBy: object = { createdAt: 'desc' }) => db.product.findMany({ where: { AND: [where, extra] }, include: cardInclude, orderBy, take: 8 })
+  // top-level categories, then their shelf products, run alongside the other queries
+  const topCategories = db.category.findMany({ where: { storeId: store.id, parentId: null }, orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }] })
+  const shelfQuery: Promise<CardProduct[]> = topCategories.then((cs) => cs.length ? db.product.findMany({ where: { AND: [where, { categoryId: { in: cs.map((c) => c.id) } }] }, include: cardInclude, orderBy: { createdAt: 'desc' }, take: cs.length * 8 }) : [])
   const [categories, banners, featured, fresh, best, sale] = await Promise.all([
-    db.category.findMany({ where: { storeId: store.id, parentId: null }, orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }] }),
+    topCategories,
     db.banner.findMany({
       where: { storeId: store.id, active: true, AND: [{ OR: [{ startsAt: null }, { startsAt: { lte: now } }] }, { OR: [{ endsAt: null }, { endsAt: { gte: new Date(now.getTime() - 86400_000) } }] }] },
       orderBy: { sortOrder: 'asc' },
@@ -31,7 +35,7 @@ export default async function Home({ params }: { params: Promise<{ store: string
     list({ salePrice: { not: null }, OR: [{ saleEndsAt: null }, { saleEndsAt: { gte: new Date(now.getTime() - 86400_000) } }] }),
   ])
   const hero = banners.filter((x) => x.placement === 'HERO')
-  const shelfPool = categories.length ? await db.product.findMany({ where: { AND: [where, { categoryId: { in: categories.map((c) => c.id) } }] }, include: cardInclude, orderBy: { createdAt: 'desc' }, take: categories.length * 8 }) : []
+  const shelfPool = await shelfQuery
   const shelves = categories
     .map((c) => ({ category: c, products: shelfPool.filter((p) => p.categoryId === c.id).slice(0, 4) }))
     .filter((x) => x.products.length > 1) // a lone product looks like a gap
@@ -45,14 +49,14 @@ export default async function Home({ params }: { params: Promise<{ store: string
         {subtitle && <p className="mt-3 opacity-80 md:text-lg">{subtitle}</p>}
         <span className="pill pill-lime mt-5">Дэлгэрэнгүй <ArrowRight size={14} className="transition-transform duration-300 group-hover:translate-x-1" /></span>
       </div>
-      {image && <span className="float absolute right-4 grid aspect-square w-[36%] max-w-60 place-items-center overflow-hidden rounded-full bg-white p-3 shadow-[0_30px_60px_-20px_rgb(118_81_232/.8)] md:right-12 md:p-5"><img src={`/media/${image}`} alt="" fetchPriority={first ? 'high' : 'auto'} decoding="async" className="size-full min-h-0 object-contain transition-transform duration-700 ease-[var(--ease)] group-hover:scale-110" /></span>}
+      {image && <span className="float absolute right-4 grid aspect-square w-[36%] max-w-60 place-items-center overflow-hidden rounded-full bg-white p-3 shadow-[0_30px_60px_-20px_rgb(118_81_232/.8)] md:right-12 md:p-5"><img src={mediaUrl(image, true)} alt="" fetchPriority={first ? 'high' : 'auto'} decoding="async" className="size-full min-h-0 object-contain transition-transform duration-700 ease-[var(--ease)] group-hover:scale-110" /></span>}
     </Link>
   )
   // banners are full-bleed photos; without any, featured products fill the hero
   const slides = hero.length
     ? hero.map((x, i) => (
       <Link key={x.id} href={x.link?.startsWith('/') ? b + x.link : `${b}/products`} className={`${frame} justify-center text-center`}>
-        {x.mediaId && <img src={`/media/${x.mediaId}`} alt="" fetchPriority={i === 0 ? 'high' : 'auto'} decoding="async" className="absolute inset-0 size-full object-cover" />}
+        {x.mediaId && <img src={mediaUrl(x.mediaId)} alt="" fetchPriority={i === 0 ? 'high' : 'auto'} decoding="async" className="absolute inset-0 size-full object-cover" />}
         <span className="relative mx-6 rounded-2xl bg-black/35 px-6 py-4"><b className="block text-2xl md:text-3xl">{x.title}</b>{x.subtitle && <span className="text-sm">{x.subtitle}</span>}</span>
       </Link>
     ))
@@ -109,7 +113,7 @@ export default async function Home({ params }: { params: Promise<{ store: string
                 <Link key={p.id} href={`${b}/product/${p.slug}`} data-reveal className="group relative flex min-w-0 flex-col items-center overflow-hidden rounded-[1.4rem] p-3 pb-4 text-center text-[#14121f] transition-[transform,box-shadow] duration-500 ease-[var(--ease)] hover:-translate-y-2 hover:-rotate-1 hover:shadow-[0_24px_40px_-18px_color-mix(in_srgb,var(--primary)_60%,transparent)]" style={{ background: TILES[i], ['--d' as string]: `${i * 90}ms` }}>
                   <span className="display absolute top-3 left-3.5 text-xs font-bold opacity-60">0{i + 1}</span>
                   <span className="block h-32 w-full md:h-36">
-                    {p.images[0] && <img src={`/media/${p.images[0].mediaId}?thumb=1`} alt="" loading="lazy" decoding="async" className="size-full object-contain mix-blend-multiply transition-transform duration-700 ease-[var(--ease)] group-hover:scale-115 group-hover:-rotate-3" />}
+                    {p.images[0] && <img src={mediaUrl(p.images[0].mediaId, true)} alt="" loading="lazy" decoding="async" className="size-full object-contain mix-blend-multiply transition-transform duration-700 ease-[var(--ease)] group-hover:scale-115 group-hover:-rotate-3" />}
                   </span>
                   <b className="mt-2 w-full truncate text-sm">{categoryName.get(p.categoryId ?? '') ?? 'Шинэ'}</b>
                   <span className="w-full truncate text-xs opacity-80">{p.name}</span>

@@ -12,6 +12,7 @@ import { SecurityPanel } from '@/components/security-panel'
 import { PageHead } from '@/components/ui'
 import { qpaySettings } from '../../actions'
 import { saveProviders, saveSettings } from '../actions'
+import { mediaUrl } from '@/lib/media-url'
 
 const TABS = { general: 'Ерөнхий', branding: 'Загвар', payment: 'Төлбөр', delivery: 'Хүргэлт', seo: 'SEO', integrations: 'Нэвтрэлт & SMS', security: 'Аюулгүй байдал' }
 
@@ -52,7 +53,7 @@ export default async function Settings({ params }: { params: Promise<{ tab?: str
             {([['logo', 'Лого', s.logoId], ['favicon', 'Favicon', s.faviconId]] as const).map(([name, label, id]) => (
               <div key={name} className="grid gap-1">
                 <label className="label">{label}<input className="input" type="file" name={name} accept="image/*" /></label>
-                {id && <span className="flex items-center gap-2 text-sm"><img src={`/media/${id}?thumb=1`} alt="" className="h-10" /><label className="check"><input type="checkbox" name={`remove_${name}`} />Устгах</label></span>}
+                {id && <span className="flex items-center gap-2 text-sm"><img src={mediaUrl(id, true)} alt="" className="h-10" /><label className="check"><input type="checkbox" name={`remove_${name}`} />Устгах</label></span>}
               </div>
             ))}
             <fieldset className="grid gap-2 sm:col-span-2">

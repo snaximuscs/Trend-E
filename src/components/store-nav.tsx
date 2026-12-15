@@ -4,6 +4,7 @@ import { db } from '@/lib/db'
 import { base } from '@/lib/web'
 import { money } from '@/lib/format'
 import { currentPrice } from '@/modules/products/service'
+import { mediaUrl } from '@/lib/media-url'
 
 // icon guessed from the category slug or name; anything unknown gets a tag
 const ICONS: [RegExp, typeof Tag][] = [
@@ -49,14 +50,14 @@ export async function StoreSidebar({ slug, storeId, active }: { slug: string; st
 
       {banner && (
         <Link href={banner.link?.startsWith('/') ? b + banner.link : `${b}/products`} className="relative flex min-h-[340px] flex-col justify-end overflow-hidden rounded-2xl bg-night p-5 text-center text-white">
-          {banner.mediaId && <img src={`/media/${banner.mediaId}`} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />}
+          {banner.mediaId && <img src={mediaUrl(banner.mediaId)} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />}
           <span className="relative rounded-xl bg-black/45 p-3"><b className="block text-lg">{banner.title}</b>{banner.subtitle && <span className="text-sm">{banner.subtitle}</span>}</span>
         </Link>
       )}
       {product && price && (
         <Link href={`${b}/product/${product.slug}`} className="glow-up grain lift group relative flex min-h-[340px] flex-col items-center overflow-hidden rounded-[1.4rem] p-5 text-center text-white">
           <span className="relative z-10 rounded-full bg-lime px-3 py-1 text-[0.65rem] font-bold tracking-[0.2em] text-night uppercase">Онцлох санал</span>
-          {product.images[0] && <span className="my-auto grid aspect-square w-full place-items-center overflow-hidden rounded-full bg-white p-4"><img src={`/media/${product.images[0].mediaId}?thumb=1`} alt="" loading="lazy" className="max-h-full object-contain transition-transform duration-300 group-hover:scale-105" /></span>}
+          {product.images[0] && <span className="my-auto grid aspect-square w-full place-items-center overflow-hidden rounded-full bg-white p-4"><img src={mediaUrl(product.images[0].mediaId, true)} alt="" loading="lazy" className="max-h-full object-contain transition-transform duration-300 group-hover:scale-105" /></span>}
           <span className="font-semibold">{product.name}</span>
           {price.price < price.original && <s className="text-sm opacity-70">{money(price.original)}</s>}
           <b className="display text-2xl">{money(price.price)}</b>

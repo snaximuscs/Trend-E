@@ -5,6 +5,7 @@ import { money } from '@/lib/format'
 import { updateCart } from '@/app/s/[store]/actions'
 import type { cartView } from '@/modules/cart/service'
 import { ActionForm, Submit } from './forms'
+import { mediaUrl } from '@/lib/media-url'
 
 type Line = Awaited<ReturnType<typeof cartView>>['lines'][number]
 
@@ -13,7 +14,7 @@ export function CartLines({ slug, lines, saved = false }: { slug: string; lines:
     <ul className="divide-y divide-line">
       {lines.map((l) => (
         <li key={l.variantId} className="flex gap-3 py-3">
-          {l.image ? <img src={`/media/${l.image}?thumb=1`} alt="" className="size-16 shrink-0 rounded-xl bg-tint object-contain" /> : <span className="size-16 shrink-0 rounded-xl bg-tint" />}
+          {l.image ? <img src={mediaUrl(l.image, true)} alt="" className="size-16 shrink-0 rounded-xl bg-tint object-contain" /> : <span className="size-16 shrink-0 rounded-xl bg-tint" />}
           <div className="min-w-0 flex-1">
             <Link href={`${base(slug)}/product/${l.slug}`} className="line-clamp-2 text-sm font-semibold">{l.name}</Link>
             {l.variant && <p className="text-xs text-muted">{l.variant}</p>}

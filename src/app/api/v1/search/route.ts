@@ -3,6 +3,7 @@ import { db } from '@/lib/db'
 import { AppError } from '@/lib/errors'
 import { rateLimit } from '@/lib/rate-limit'
 import { currentPrice } from '@/modules/products/service'
+import { mediaUrl } from '@/lib/media-url'
 
 export async function GET(req: NextRequest) {
   const q = req.nextUrl.searchParams.get('q')?.trim().slice(0, 60) ?? ''
@@ -19,6 +20,6 @@ export async function GET(req: NextRequest) {
     include: { images: { orderBy: { sortOrder: 'asc' }, take: 1 } }, take: 6,
   })
   return Response.json({
-    items: products.map((p) => ({ name: p.name, slug: p.slug, price: currentPrice(p).price, image: p.images[0] ? `/media/${p.images[0].mediaId}?thumb=1` : null })),
+    items: products.map((p) => ({ name: p.name, slug: p.slug, price: currentPrice(p).price, image: p.images[0] ? mediaUrl(p.images[0].mediaId, true) : null })),
   })
 }

@@ -3,6 +3,7 @@ import { useState, useTransition } from 'react'
 import { ChevronLeft, ChevronRight, Trash2, Upload } from 'lucide-react'
 import { ActionForm, Submit } from './forms'
 import type { ActionState } from '@/lib/web'
+import { mediaUrl } from '@/lib/media-url'
 
 type Img = { id: string; mediaId: string }
 
@@ -34,7 +35,7 @@ export function ImageManager({ images, upload, arrange, remove }: {
         {list.map((img, i) => (
           <figure key={img.id} draggable onDragStart={() => setDrag(img.id)} onDragOver={(e) => e.preventDefault()} onDrop={() => drag && move(drag, i)}
             className={`w-28 cursor-grab rounded-xl border p-1 ${i === 0 ? 'border-primary' : 'border-line'}`}>
-            <img src={`/media/${img.mediaId}?thumb=1`} alt={`${i + 1}-р зураг`} className="h-24 w-full object-contain" />
+            <img src={mediaUrl(img.mediaId, true)} alt={`${i + 1}-р зураг`} className="h-24 w-full object-contain" />
             <figcaption className="flex items-center justify-between">
               <button type="button" className="btn btn-sm !px-1.5" aria-label="Урагш" onClick={() => move(img.id, i - 1)}><ChevronLeft size={13} /></button>
               <button type="button" className="btn btn-sm btn-danger !px-1.5" aria-label="Устгах" onClick={() => window.confirm('Зургийг устгах уу?') && run(() => remove(img.id))}><Trash2 size={13} /></button>

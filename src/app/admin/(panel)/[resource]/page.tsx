@@ -5,6 +5,7 @@ import { listResource, RESOURCES, type Field } from '@/modules/resources'
 import { ActionForm, Submit } from '@/components/forms'
 import { Empty, PageHead } from '@/components/ui'
 import { deleteRow, receivePo, saveRow } from './actions'
+import { mediaUrl } from '@/lib/media-url'
 
 export default async function ResourcePage({ params }: { params: Promise<{ resource: string }> }) {
   const key = (await params).resource
@@ -20,7 +21,7 @@ export default async function ResourcePage({ params }: { params: Promise<{ resou
     if (f.type === 'checkbox') return v ? 'Тийм' : 'Үгүй'
     if (v === null || v === undefined || v === '') return '—'
     if (f.type === 'date') return date(v as Date)
-    if (f.type === 'image') return <img src={`/media/${v}?thumb=1`} alt="" className="h-10 max-w-20 object-contain" />
+    if (f.type === 'image') return <img src={mediaUrl(String(v), true)} alt="" className="h-10 max-w-20 object-contain" />
     if (f.options) return options.get(f.name)!.find(([k]) => k === v)?.[1] ?? '—'
     return String(v).slice(0, 80)
   }

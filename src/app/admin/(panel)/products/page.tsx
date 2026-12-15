@@ -5,6 +5,7 @@ import { money } from '@/lib/format'
 import { ActionForm, Submit } from '@/components/forms'
 import { Empty, PageHead, Pager, pageOf } from '@/components/ui'
 import { bulkProducts, importAction } from './actions'
+import { mediaUrl } from '@/lib/media-url'
 
 const SIZE = 30
 const STATUS: Record<string, string> = { ACTIVE: 'Нийтэлсэн', DRAFT: 'Ноорог', ARCHIVED: 'Архив' }
@@ -53,7 +54,7 @@ export default async function Products({ searchParams }: { searchParams: Promise
                   <tr key={p.id}>
                     <td><input type="checkbox" name="ids" value={p.id} aria-label={p.name} /></td>
                     <td><Link href={`/admin/products/${p.id}`} className="flex items-center gap-2 font-semibold text-primary">
-                      {p.images[0] ? <img src={`/media/${p.images[0].mediaId}?thumb=1`} alt="" className="size-10 rounded-lg bg-tint object-contain" /> : <span className="size-10 rounded-lg bg-tint" />}{p.name}</Link></td>
+                      {p.images[0] ? <img src={mediaUrl(p.images[0].mediaId, true)} alt="" className="size-10 rounded-lg bg-tint object-contain" /> : <span className="size-10 rounded-lg bg-tint" />}{p.name}</Link></td>
                     <td>{p.variants[0]?.sku}{p.variants.length > 1 && ` +${p.variants.length - 1}`}</td>
                     <td className="whitespace-nowrap">{p.salePrice ? <><s className="text-muted">{money(p.price)}</s> {money(p.salePrice)}</> : money(p.price)}</td>
                     <td className={stock <= 0 ? 'text-bad' : ''}>{stock}</td>

@@ -8,6 +8,7 @@ import { cartView, findCart } from '@/modules/cart/service'
 import { Drawer, Flash, Reveal, SearchBox, ThemeToggle, UserMenu } from '@/components/shop-client'
 import { CartLines } from '@/components/cart-lines'
 import { Empty } from '@/components/ui'
+import { mediaUrl } from '@/lib/media-url'
 
 type P = { params: Promise<{ store: string }> }
 
@@ -17,7 +18,7 @@ export async function generateMetadata({ params }: P): Promise<Metadata> {
     title: { default: store.seoTitle || `${store.name} — Онлайн дэлгүүр`, template: `%s — ${store.name}` },
     description: store.seoDescription || store.description || `${store.name} онлайн дэлгүүр`,
     openGraph: { siteName: store.name, locale: 'mn_MN', type: 'website' },
-    ...(store.faviconId ? { icons: `/media/${store.faviconId}` } : {}),
+    ...(store.faviconId ? { icons: mediaUrl(store.faviconId) } : {}),
   }
 }
 
@@ -49,7 +50,7 @@ export default async function ShopLayout({ children, params }: P & { children: R
       <header className="sticky top-0 z-30 border-b border-line/70 bg-[var(--shop-glass)] backdrop-blur-xl">
         <div className="wrap grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2 py-3 md:grid-cols-[auto_1fr_auto]">
           <Link href={b || '/'} className="display flex min-w-0 items-center gap-2.5 text-lg font-extrabold">
-            {store.logoId ? <img src={`/media/${store.logoId}?thumb=1`} alt="" className="h-9 max-w-28 object-contain" /> : <span className="grid size-9 shrink-0 -rotate-6 place-items-center rounded-xl bg-primary text-white shadow-[3px_3px_0_var(--ink)] transition-transform duration-300 hover:rotate-0"><ShoppingBag size={18} /></span>}
+            {store.logoId ? <img src={mediaUrl(store.logoId, true)} alt="" className="h-9 max-w-28 object-contain" /> : <span className="grid size-9 shrink-0 -rotate-6 place-items-center rounded-xl bg-primary text-white shadow-[3px_3px_0_var(--ink)] transition-transform duration-300 hover:rotate-0"><ShoppingBag size={18} /></span>}
             <span className="truncate">{store.name}</span>
           </Link>
           <div className="col-span-2 row-start-2 md:col-span-1 md:row-start-auto md:mx-auto md:w-full md:max-w-xl"><SearchBox slug={slug} base={b} /></div>

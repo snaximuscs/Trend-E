@@ -13,6 +13,7 @@ import { StoreSidebar } from '@/components/store-nav'
 import { RecentlyViewed } from '@/components/shop-client'
 import { ActionForm, Submit } from '@/components/forms'
 import { addToCart, toggleWishlist, writeReview } from '../../actions'
+import { mediaUrl } from '@/lib/media-url'
 
 type P = { params: Promise<{ store: string; slug: string }> }
 
@@ -35,7 +36,7 @@ export async function generateMetadata({ params }: P): Promise<Metadata> {
     title: product.seoTitle || product.name,
     description,
     alternates: { canonical: url },
-    openGraph: { title: product.name, description, url, images: product.images[0] ? [`/media/${product.images[0].mediaId}`] : [] },
+    openGraph: { title: product.name, description, url, images: product.images[0] ? [mediaUrl(product.images[0].mediaId)] : [] },
   }
 }
 
@@ -58,7 +59,7 @@ export default async function ProductPage({ params }: P) {
   const url = `${env.appUrl}${b}/product/${p.slug}`
   const jsonLd = {
     '@context': 'https://schema.org', '@type': 'Product', name: p.name, sku: variants[0].sku, description: p.summary ?? undefined,
-    image: p.images.map((i) => `${env.appUrl}/media/${i.mediaId}`),
+    image: p.images.map((i) => env.appUrl + mediaUrl(i.mediaId)),
     offers: { '@type': 'Offer', priceCurrency: 'MNT', price: variants[0].price, url, availability: variants.some((v) => v.stock > 0) ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock' },
     ...(rating ? { aggregateRating: { '@type': 'AggregateRating', ratingValue: rating.toFixed(1), reviewCount: reviews.length } } : {}),
   }

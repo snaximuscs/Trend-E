@@ -9,6 +9,7 @@ import { fulfillmentNext, ORDER_NEXT } from '@/modules/orders/service'
 import { ActionForm, Submit } from '@/components/forms'
 import { Badge, PageHead } from '@/components/ui'
 import { orderAction, reviewPaymentAction } from '../../actions'
+import { mediaUrl } from '@/lib/media-url'
 
 const FIELDS: Record<string, string> = {
   created: 'Үүсгэсэн', status: 'Захиалгын төлөв', fulfillment: 'Хүргэлтийн төлөв', payment: 'Төлбөрийн төлөв', receipt: 'Төлбөр авсан',
@@ -88,7 +89,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
               <thead><tr><th>Бараа</th><th>SKU</th><th>Нэгж үнэ</th><th>Тоо</th><th className="text-right">Дүн</th></tr></thead>
               <tbody>{o.items.map((i) => (
                 <tr key={i.id}>
-                  <td><div className="flex items-center gap-2">{i.imageId && <img src={`/media/${i.imageId}?thumb=1`} alt="" className="size-10 rounded-lg bg-tint object-contain" />}<span>{i.name}{i.variant && <span className="block text-xs text-muted">{i.variant}</span>}</span></div></td>
+                  <td><div className="flex items-center gap-2">{i.imageId && <img src={mediaUrl(i.imageId, true)} alt="" className="size-10 rounded-lg bg-tint object-contain" />}<span>{i.name}{i.variant && <span className="block text-xs text-muted">{i.variant}</span>}</span></div></td>
                   <td>{i.sku}</td><td className="whitespace-nowrap">{money(i.unitPrice)}</td><td>{i.quantity}</td><td className="text-right whitespace-nowrap">{money(i.unitPrice * i.quantity)}</td>
                 </tr>
               ))}</tbody>
