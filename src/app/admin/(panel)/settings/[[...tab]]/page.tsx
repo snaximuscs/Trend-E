@@ -6,18 +6,22 @@ import { paymentMethod } from '@/locales/mn'
 import { qpayCreds, savedQPay } from '@/modules/payments/qpay'
 import { HOME_SECTIONS, sectionsOf } from '@/modules/stores/sections'
 import { ActionForm, Submit } from '@/components/forms'
+import { IntegrationsForm } from '@/components/integrations-form'
 import { SecurityPanel } from '@/components/security-panel'
 import { PageHead } from '@/components/ui'
 import { qpaySettings } from '../../actions'
 import { saveProviders, saveSettings } from '../actions'
 
-const TABS = { general: 'Ерөнхий', branding: 'Загвар', payment: 'Төлбөр', delivery: 'Хүргэлт', seo: 'SEO', security: 'Аюулгүй байдал' }
+const TABS = { general: 'Ерөнхий', branding: 'Загвар', payment: 'Төлбөр', delivery: 'Хүргэлт', seo: 'SEO', integrations: 'Нэвтрэлт & SMS', security: 'Аюулгүй байдал' }
 
 export default async function Settings({ params }: { params: Promise<{ tab?: string[] }> }) {
   const tab = ((await params).tab?.[0] ?? 'general') as keyof typeof TABS
   if (!(tab in TABS)) notFound()
   // every signed-in member may manage their own password and sessions
   const ctx = await requireAdmin(tab === 'security' ? undefined : 'settings.manage')
+  // platform-wide keys: only a super admin sees or saves them
+  const superAdmin = ctx.user.isSuperAdmin
+  if (tab === 'integrations' && !superAdmin) notFound()
   const s = ctx.store
   const input = (name: keyof typeof s, label: string, type = 'text') => <label key={name} className="label">{label}<input className="input" type={type} name={name} defaultValue={String(s[name] ?? '')} /></label>
   const area = (name: keyof typeof s, label: string) => <label key={name} className="label sm:col-span-2">{label}<textarea className="input" name={name} defaultValue={String(s[name] ?? '')} rows={4} /></label>
@@ -30,7 +34,7 @@ export default async function Settings({ params }: { params: Promise<{ tab?: str
   return (
     <>
       <PageHead title="Тохиргоо"><Link className="btn" target="_blank" href={base(s.slug) || '/'}>Дэлгүүрээ харах</Link></PageHead>
-      <nav className="mb-4 flex flex-wrap gap-2">{Object.entries(TABS).map(([k, l]) => <Link key={k} className={`chip ${k === tab ? 'chip-on' : ''}`} href={`/admin/settings/${k}`}>{l}</Link>)}</nav>
+      <nav className="mb-4 flex flex-wrap gap-2">{Object.entries(TABS).filter(([k]) => k !== 'integrations' || superAdmin).map(([k, l]) => <Link key={k} className={`chip ${k === tab ? 'chip-on' : ''}`} href={`/admin/settings/${k}`}>{l}</Link>)}</nav>
       <div className="max-w-4xl">
         {tab === 'general' && (
           <ActionForm action={save('general')} className="card grid gap-3 sm:grid-cols-2">
@@ -107,6 +111,7 @@ export default async function Settings({ params }: { params: Promise<{ tab?: str
             <div><Submit>Хадгалах</Submit></div>
           </ActionForm>
         )}
+        {tab === 'integrations' && <IntegrationsForm />}
         {tab === 'security' && <SecurityPanel user={ctx.user} />}
       </div>
     </>
