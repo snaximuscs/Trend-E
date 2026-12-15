@@ -9,7 +9,8 @@ import { cardInclude, ProductGrid, visible, type CardProduct } from '@/component
 import { Carousel, RecentlyViewed } from '@/components/shop-client'
 import { HOME_SECTIONS, sectionsOf } from '@/modules/stores/sections'
 
-const TILES = ['#b9a8ff', '#5fe3c0', '#7ea6ff', '#ff8a8a']
+// one family: soft violet steps plus the lime accent
+const TILES = ['#c9bbff', '#d4ff3a', '#ab97ff', '#ece6ff']
 
 export default async function Home({ params }: { params: Promise<{ store: string }> }) {
   const slug = (await params).store
@@ -105,7 +106,7 @@ export default async function Home({ params }: { params: Promise<{ store: string
             {head(HOME_SECTIONS.new, `${b}/new-arrivals`, 'headline')}
             <div className="grid grid-cols-2 gap-4 md:grid-cols-4 md:gap-5">
               {fresh.slice(0, 4).map((p, i) => (
-                <Link key={p.id} href={`${b}/product/${p.slug}`} data-reveal className="group relative flex min-w-0 flex-col items-center overflow-hidden rounded-[1.4rem] p-3 pb-4 text-center text-[#14121f] transition-[transform,box-shadow] duration-500 ease-[var(--ease)] hover:-translate-y-2 hover:-rotate-1 hover:shadow-[0_24px_40px_-18px_rgb(20_18_31/.45)]" style={{ background: TILES[i], ['--d' as string]: `${i * 90}ms` }}>
+                <Link key={p.id} href={`${b}/product/${p.slug}`} data-reveal className="group relative flex min-w-0 flex-col items-center overflow-hidden rounded-[1.4rem] p-3 pb-4 text-center text-[#14121f] transition-[transform,box-shadow] duration-500 ease-[var(--ease)] hover:-translate-y-2 hover:-rotate-1 hover:shadow-[0_24px_40px_-18px_color-mix(in_srgb,var(--primary)_60%,transparent)]" style={{ background: TILES[i], ['--d' as string]: `${i * 90}ms` }}>
                   <span className="display absolute top-3 left-3.5 text-xs font-bold opacity-60">0{i + 1}</span>
                   <span className="block h-32 w-full md:h-36">
                     {p.images[0] && <img src={`/media/${p.images[0].mediaId}?thumb=1`} alt="" loading="lazy" decoding="async" className="size-full object-contain mix-blend-multiply transition-transform duration-700 ease-[var(--ease)] group-hover:scale-115 group-hover:-rotate-3" />}

@@ -48,7 +48,7 @@ export async function StoreSidebar({ slug, storeId, active }: { slug: string; st
       </nav>
 
       {banner && (
-        <Link href={banner.link?.startsWith('/') ? b + banner.link : `${b}/products`} className="relative flex min-h-[340px] flex-col justify-end overflow-hidden rounded-2xl bg-[#23213a] p-5 text-center text-white">
+        <Link href={banner.link?.startsWith('/') ? b + banner.link : `${b}/products`} className="relative flex min-h-[340px] flex-col justify-end overflow-hidden rounded-2xl bg-night p-5 text-center text-white">
           {banner.mediaId && <img src={`/media/${banner.mediaId}`} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />}
           <span className="relative rounded-xl bg-black/45 p-3"><b className="block text-lg">{banner.title}</b>{banner.subtitle && <span className="text-sm">{banner.subtitle}</span>}</span>
         </Link>

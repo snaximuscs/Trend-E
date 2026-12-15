@@ -22,6 +22,9 @@ export async function generateMetadata({ params }: P): Promise<Metadata> {
 }
 
 const hex = (v: string, d: string) => (/^#[0-9a-fA-F]{6}$/.test(v) ? v : d)
+// stores still on the old default colours follow the current brand palette
+const brand = (v: string) => { const c = hex(v, '#6d4aff'); return c.toLowerCase() === '#7651e8' ? '#6d4aff' : c }
+const tintOf = (v: string) => { const c = hex(v, '#efeaff'); return c.toLowerCase() === '#f1ecff' ? '#efeaff' : c }
 
 export default async function ShopLayout({ children, params }: P & { children: React.ReactNode }) {
   const slug = (await params).store
@@ -39,7 +42,7 @@ export default async function ShopLayout({ children, params }: P & { children: R
 
   const dark = await shopDark()
   return (
-    <div data-theme-root style={{ ['--primary' as string]: hex(store.primaryColor, '#7651e8'), ['--tint-light' as string]: hex(store.secondaryColor, '#f1ecff') }} className={`shop flex min-h-dvh flex-col pb-16 md:pb-0 ${dark ? 'dark' : ''}`}>
+    <div data-theme-root style={{ ['--primary' as string]: brand(store.primaryColor), ['--tint-light' as string]: tintOf(store.secondaryColor) }} className={`shop flex min-h-dvh flex-col pb-16 md:pb-0 ${dark ? 'dark' : ''}`}>
       {announcement?.value && <p className="bg-primary px-4 py-1.5 text-center text-sm text-white">{announcement.value}</p>}
       <Reveal />
       <Flash text={await getCookie(FLASH_COOKIE)} />

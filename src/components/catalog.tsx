@@ -32,7 +32,7 @@ export async function ProductGrid({ slug, products }: { slug: string; products: 
           <article key={p.id} data-reveal style={{ ['--d' as string]: `${(i % 4) * 70}ms` }} className="group relative flex min-w-0 flex-col items-center text-center">
             <Link href={href} className="flex w-full flex-1 flex-col items-center">
               {/* white stage keeps product photos with white backgrounds clean in every theme */}
-              <span className="relative grid aspect-square w-full max-w-44 place-items-center overflow-hidden rounded-[1.4rem] bg-white p-3 text-[#191927] shadow-[0_1px_0_rgb(20_18_31/.04)] transition-[transform,box-shadow] duration-500 ease-[var(--ease)] group-hover:-translate-y-1.5 group-hover:shadow-[0_22px_40px_-18px_rgb(20_18_31/.35)]">
+              <span className="relative grid aspect-square w-full max-w-44 place-items-center overflow-hidden rounded-[1.4rem] bg-white p-3 text-[#191927] shadow-[0_1px_0_rgb(20_18_31/.04)] transition-[transform,box-shadow] duration-500 ease-[var(--ease)] group-hover:-translate-y-1.5 group-hover:shadow-[0_22px_40px_-18px_color-mix(in_srgb,var(--primary)_55%,transparent)]">
                 {p.images[0] ? <img src={`/media/${p.images[0].mediaId}?thumb=1`} alt={p.name} loading="lazy" decoding="async" className="max-h-full max-w-full object-contain transition-transform duration-700 ease-[var(--ease)] group-hover:scale-110" /> : <span className="text-sm opacity-60">Зураг байхгүй</span>}
                 {price < original && <span className="absolute top-2 left-2 rounded-full bg-[#c22f34] px-2 py-0.5 text-xs font-bold text-white">-{Math.round((1 - price / original) * 100)}%</span>}
               </span>
@@ -49,7 +49,7 @@ export async function ProductGrid({ slug, products }: { slug: string; products: 
                   </ActionForm>
                 ) : <Link href={href} className="pill">Сонгох</Link>}
               <ActionForm action={toggleWishlist.bind(null, slug, p.id)}>
-                <Submit className="grid size-9 cursor-pointer place-items-center rounded-full text-[#e8a200] transition-transform duration-300 ease-[var(--spring)] hover:scale-125 active:scale-90" label="Хадгалах"><Heart size={17} fill={liked.has(p.id) ? 'currentColor' : 'none'} /></Submit>
+                <Submit className="grid size-9 cursor-pointer place-items-center rounded-full text-primary dark:text-lime transition-transform duration-300 ease-[var(--spring)] hover:scale-125 active:scale-90" label="Хадгалах"><Heart size={17} fill={liked.has(p.id) ? 'currentColor' : 'none'} /></Submit>
               </ActionForm>
             </div>
           </article>

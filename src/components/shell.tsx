@@ -29,10 +29,11 @@ export function Shell({ nav, brand, user, top, poll, children }: {
   const path = usePathname()
   const [mobile, setMobile] = useState(false)
   const [collapsed, setCollapsed] = useState(false)
-  const [dark, setDark] = useState(false)
+  const [dark, setDark] = useState(true)
   useEffect(() => {
     setCollapsed(read('admin.collapsed') === '1')
-    setDark(read('admin.dark') === '1')
+    // dark unless the admin switched it off
+    setDark(read('admin.dark') !== '0')
   }, [])
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark)
