@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation'
 import { db } from '@/lib/db'
 import { base, requireAdmin } from '@/lib/web'
 import { paymentMethod } from '@/locales/mn'
-import { qpayCreds } from '@/modules/payments/qpay'
+import { qpayCreds, savedQPay } from '@/modules/payments/qpay'
 import { HOME_SECTIONS, sectionsOf } from '@/modules/stores/sections'
 import { ActionForm, Submit } from '@/components/forms'
 import { SecurityPanel } from '@/components/security-panel'
@@ -24,6 +24,7 @@ export default async function Settings({ params }: { params: Promise<{ tab?: str
   const save = (t: 'general' | 'branding' | 'seo' | 'delivery') => saveSettings.bind(null, ctx.storeId, t)
   const providers = tab === 'payment' ? await db.paymentProvider.findMany({ where: { storeId: ctx.storeId } }) : []
   const qpayReady = tab === 'payment' && !!(await qpayCreds(ctx.storeId))
+  const qpaySaved = tab === 'payment' ? await savedQPay(ctx.storeId).catch(() => null) : null
   const sections = sectionsOf(s.homeSections)
 
   return (
@@ -70,14 +71,24 @@ export default async function Settings({ params }: { params: Promise<{ tab?: str
               <p className="text-sm text-muted">Бэлнээр төлөх нь зөвхөн гараар үүсгэсэн захиалгад. Дансны мэдээллийг <Link className="text-primary" href="/admin/bank-accounts">Данс</Link> цэснээс.</p>
               <div><Submit>Хадгалах</Submit></div>
             </ActionForm>
-            <ActionForm action={qpaySettings.bind(null, ctx.storeId)} reset className="card grid gap-3 sm:grid-cols-3">
-              <h2 className="sm:col-span-3">QPay {qpayReady ? <span className="badge badge-ok">Идэвхтэй</span> : <span className="badge badge-warn">Идэвхгүй</span>}</h2>
+            <ActionForm key={qpaySaved?.sandbox ? "sandbox" : "production"} action={qpaySettings.bind(null, ctx.storeId)} reset className="card grid gap-3 sm:grid-cols-3">
+              <h2 className="flex flex-wrap items-center gap-2 sm:col-span-3">QPay
+                {qpayReady ? <span className="badge badge-ok">Идэвхтэй</span> : <span className="badge badge-warn">Идэвхгүй</span>}
+                {qpaySaved?.sandbox && <span className="badge badge-warn">SANDBOX</span>}
+              </h2>
+              <p className="text-sm text-muted sm:col-span-3">{qpaySaved ? <>Мерчантын мэдээлэл хадгалагдсан (<b>{qpaySaved.username}</b>). Солих бол гурвууланг шинээр бөглөнө.</> : 'QPay-ээс авсан мерчантын мэдээллээ оруулна.'}</p>
               <label className="label">Мерчант нэвтрэх нэр<input className="input" name="username" autoComplete="off" /></label>
               <label className="label">Нууц үг<input className="input" type="password" name="password" autoComplete="new-password" /></label>
               <label className="label">Invoice code<input className="input" name="invoiceCode" autoComplete="off" /></label>
+              <label className="label sm:col-span-3">Орчин
+                <select className="input" name="mode" defaultValue={qpaySaved?.sandbox ? 'sandbox' : 'production'}>
+                  <option value="production">Production: бодит төлбөр (merchant.qpay.mn)</option>
+                  <option value="sandbox">Sandbox: туршилт, мөнгө шилжихгүй (merchant-sandbox.qpay.mn)</option>
+                </select>
+              </label>
               <label className="check sm:col-span-3"><input type="checkbox" name="enabled" defaultChecked={providers.find((p) => p.key === 'QPAY')?.enabled} />QPay идэвхжүүлэх</label>
-              <p className="text-sm text-muted sm:col-span-3">Мэдээлэл шифрлэгдэж хадгалагдана, дахин харагдахгүй. Шинэчлэхдээ гурвууланг нь бөглөнө.</p>
-              <div><Submit>Хадгалах</Submit></div>
+              <p className="text-sm text-muted sm:col-span-3">Мэдээлэл шифрлэгдэж хадгалагдана, нууц үг дахин харагдахгүй. &quot;Холболт шалгах&quot; нь 10₮-ийн туршилтын нэхэмжлэх үүсгээд шууд цуцална, мөнгө шилжихгүй.</p>
+              <div className="flex flex-wrap gap-2 sm:col-span-3"><Submit>Хадгалах</Submit><Submit className="btn" name="op" value="test">Холболт шалгах</Submit></div>
             </ActionForm>
           </div>
         )}

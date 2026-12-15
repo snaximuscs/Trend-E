@@ -96,3 +96,24 @@ export async function platformSettings(_: ActionState, fd: FormData) {
     done()
   })
 }
+
+/** verify.mn and social sign-in keys. Blank keeps the saved value; "clear" falls back to .env. */
+export async function integrationSettings(_: ActionState, fd: FormData) {
+  return act(async () => {
+    const { actor } = await requireSuper()
+    const { INTEGRATION_KEYS, saveIntegrations } = await import('@/modules/platform/integrations')
+    const input: Record<string, string | null | undefined> = {}
+    for (const field of Object.keys(INTEGRATION_KEYS)) {
+      const v = String(fd.get(field) ?? '').trim()
+      if (fd.get(`clear_${field}`)) input[field] = null
+      else if (v) {
+        if (v.length > 500 || /\s/.test(v)) throw new AppError('Түлхүүрт хоосон зай байж болохгүй.')
+        if (field === 'verifyKey' && !v.startsWith('vrf_')) throw new AppError('verify.mn түлхүүр "vrf_"-ээр эхэлнэ.')
+        input[field] = v
+      }
+    }
+    await saveIntegrations(actor, input)
+    revalidatePath('/', 'layout')
+    return 'Хадгаллаа.'
+  })
+}

@@ -24,7 +24,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ provider
     return NextResponse.redirect(`${env.appUrl}/login?next=${encodeURIComponent(next)}`)
   }
   try {
-    if (!isProvider(provider) || !oauthEnabled(provider)) return new NextResponse('Not found', { status: 404 })
+    if (!isProvider(provider) || !(await oauthEnabled(provider))) return new NextResponse('Not found', { status: 404 })
     const saved = raw ? (JSON.parse(Buffer.from(raw, 'base64url').toString()) as { p: string; s: string; v: string; n: string }) : null
     next = safeNext(saved?.n ?? '', '/')
     if (url.searchParams.get('error')) return fail('Нэвтрэлтийг цуцаллаа.')

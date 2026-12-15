@@ -59,8 +59,10 @@ const FacebookMark = () => (
 )
 
 /** Google / Facebook buttons; each shows only when its keys are configured. Plain links: a form would be stopped by form-action CSP. */
-export function SocialSignIn({ next }: { next: string }) {
-  const list = ([['google', 'Google', GoogleMark], ['facebook', 'Facebook', FacebookMark]] as const).filter(([p]) => oauthEnabled(p))
+export async function SocialSignIn({ next }: { next: string }) {
+  const all = [['google', 'Google', GoogleMark], ['facebook', 'Facebook', FacebookMark]] as const
+  const on = await Promise.all(all.map(([p]) => oauthEnabled(p)))
+  const list = all.filter((_, i) => on[i])
   if (!list.length) return null
   return (
     <div className="grid gap-2">

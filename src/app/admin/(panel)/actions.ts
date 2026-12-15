@@ -165,15 +165,29 @@ export async function qpaySettings(storeId: string, _: ActionState, fd: FormData
   return act(async () => {
     const ctx = await requireAdmin('settings.manage', storeId)
     const { encrypt } = await import('@/lib/crypto')
+    const { credsOf, savedQPay, testConnection } = await import('@/modules/payments/qpay')
     const username = str(fd, 'username')
     const password = String(fd.get('password') ?? '')
     const invoiceCode = str(fd, 'invoiceCode')
-    if (username && password && invoiceCode) {
-      await db.paymentProvider.update({ where: { storeId_key: { storeId, key: 'QPAY' } }, data: { secret: encrypt(JSON.stringify({ username, password, invoiceCode })) } })
-      await audit(ctx.actor, { storeId, action: 'payment.credentials', entity: 'PaymentProvider' })
-    } else if (username || password || invoiceCode) throw new AppError('Гурван талбарыг бүгдийг бөглөнө үү.')
-    await db.paymentProvider.update({ where: { storeId_key: { storeId, key: 'QPAY' } }, data: { enabled: !!fd.get('enabled') } })
+    const sandbox = fd.get('mode') === 'sandbox'
+    const where = { storeId_key: { storeId, key: 'QPAY' } }
+    let saved = await savedQPay(storeId)
+    if (username && password && invoiceCode) saved = { username, password, invoiceCode, sandbox }
+    else if (username || password || invoiceCode) throw new AppError('Гурван талбарыг бүгдийг бөглөнө үү.')
+    else if (saved) saved = { ...saved, sandbox }
+    if (saved) {
+      await db.paymentProvider.update({ where, data: { secret: encrypt(JSON.stringify(saved)) } })
+      await audit(ctx.actor, { storeId, action: 'payment.credentials', entity: 'PaymentProvider', detail: { mode: sandbox ? 'sandbox' : 'production' } })
+    }
+    if (fd.get('op') === 'test') {
+      if (!saved) throw new AppError('Эхлээд мерчантын мэдээллээ оруулна уу.')
+      const r = await testConnection(credsOf(saved))
+      done()
+      return `Холболт амжилттай (${r.sandbox ? 'sandbox' : 'production'}): ${r.banks} банкны холбоос${r.cancelled ? ', туршилтын нэхэмжлэх цуцлагдсан' : ''}. Мөнгө шилжээгүй.`
+    }
+    await db.paymentProvider.update({ where, data: { enabled: !!fd.get('enabled') } })
     done()
     if (fd.get('enabled') && !(await qpayCreds(storeId))) return 'Хадгаллаа. Мерчантын мэдээлэл дутуу тул QPay идэвхгүй хэвээр байна.'
+    if (fd.get('enabled') && sandbox) return 'Хадгаллаа. QPay SANDBOX горимд байна: бодит төлбөр орохгүй.'
   })
 }

@@ -8,16 +8,28 @@ import { decrypt, randomToken } from '@/lib/crypto'
 import { recordPayment } from './service'
 
 export type QPayCreds = { username: string; password: string; invoiceCode: string; baseUrl: string }
+/** What the admin panel stores, encrypted, in PaymentProvider.secret. */
+export type QPaySaved = { username: string; password: string; invoiceCode: string; sandbox?: boolean }
 
-/** Store's own credentials; the platform env credentials apply to the default store only. */
-export async function qpayCreds(storeId: string): Promise<QPayCreds | null> {
+export const QPAY_URL = { production: 'https://merchant.qpay.mn/v2', sandbox: 'https://merchant-sandbox.qpay.mn/v2' }
+
+export async function savedQPay(storeId: string): Promise<QPaySaved | null> {
+  const p = await db.paymentProvider.findUnique({ where: { storeId_key: { storeId, key: 'QPAY' } } })
+  return p?.secret ? (JSON.parse(decrypt(p.secret)) as QPaySaved) : null
+}
+
+export const credsOf = (s: QPaySaved): QPayCreds =>
+  ({ username: s.username, password: s.password, invoiceCode: s.invoiceCode, baseUrl: s.sandbox ? QPAY_URL.sandbox : QPAY_URL.production })
+
+/** Store's own credentials from the admin panel; the .env credentials apply to the default store only. */
+export async function qpayCreds(storeId: string, ignoreEnabled = false): Promise<QPayCreds | null> {
   const [p, store] = await Promise.all([
     db.paymentProvider.findUnique({ where: { storeId_key: { storeId, key: 'QPAY' } } }),
     db.store.findUniqueOrThrow({ where: { id: storeId } }),
   ])
-  if (!p?.enabled) return null
+  if (!p || (!p.enabled && !ignoreEnabled)) return null
   const fallback = env.qpay()
-  if (p.secret) return { baseUrl: fallback.baseUrl, ...JSON.parse(decrypt(p.secret)) }
+  if (p.secret) return credsOf(JSON.parse(decrypt(p.secret)) as QPaySaved)
   if (store.slug === env.defaultStore && fallback.enabled && fallback.username && fallback.invoiceCode) return fallback
   return null
 }
@@ -120,6 +132,21 @@ export async function checkInvoice(invoiceId: string) {
     await db.providerInvoice.update({ where: { id: inv.id }, data: { lastError: (e as Error).message.slice(0, 500) } })
     throw e
   }
+}
+
+/**
+ * Connection check from the admin panel or `npm run qpay:check`: token, a 10₮ invoice, payment/check, then the
+ * invoice is cancelled. Nothing is paid.
+ */
+export async function testConnection(c: QPayCreds) {
+  const no = `CHECK${Date.now()}`
+  const inv = await call<{ invoice_id?: string; urls?: unknown[] }>(c, '/invoice', {
+    invoice_code: c.invoiceCode, sender_invoice_no: no, invoice_receiver_code: 'check', invoice_description: `Connection check ${no}`, amount: 10,
+  })
+  if (!inv.invoice_id) throw new AppError('QPay нэхэмжлэх үүсгэсэнгүй.', 502)
+  await call(c, '/payment/check', { object_type: 'INVOICE', object_id: inv.invoice_id, offset: { page_number: 1, page_limit: 100 } })
+  const cancelled = await call(c, `/invoice/${inv.invoice_id}`, undefined, 'DELETE').then(() => true, () => false)
+  return { banks: inv.urls?.length ?? 0, cancelled, sandbox: c.baseUrl.includes('sandbox') }
 }
 
 export async function reconcile() {

@@ -7,6 +7,7 @@ import { env } from '@/lib/env'
 import { AppError } from '@/lib/errors'
 import { phoneMn } from '@/lib/format'
 import { tokenHash } from '@/lib/crypto'
+import { integrations } from '@/modules/platform/integrations'
 
 const API = 'https://api.verify.mn'
 const CHARS = 'BCDFGHJKLMNPQRSTVWXZ23456789'
@@ -16,9 +17,10 @@ const DEV = 'dev_'
 export type VerifyStart = { sessionId: string; phone: string; shortcode: string; text: string; smsUri: string; instruction: string; expiresAt: string }
 
 /** Without a key, development runs a stand-in that verifies itself after a few seconds; production refuses. */
-function mode() {
-  if (env.verifyKey) return 'live' as const
-  if (!env.prod && env.verifyDev) return 'dev' as const
+async function mode() {
+  const key = (await integrations()).verifyKey
+  if (key) return { m: 'live' as const, key }
+  if (!env.prod && env.verifyDev) return { m: 'dev' as const, key: '' }
   throw new AppError('SMS баталгаажуулалт тохируулаагүй байна. Дэлгүүртэй холбогдоно уу.', 503)
 }
 
@@ -29,7 +31,7 @@ export async function startPhoneVerification(raw: string, userId: string | null)
     const taken = await db.user.findFirst({ where: { phone, phoneVerifiedAt: { not: null }, id: { not: userId } }, select: { id: true } })
     if (taken) throw new AppError('Энэ дугаар өөр бүртгэлд баталгаажсан байна.')
   }
-  const m = mode()
+  const { m, key } = await mode()
   let r: Omit<VerifyStart, 'phone'> | null = null
   if (m === 'dev') {
     const text = newText()
@@ -39,7 +41,7 @@ export async function startPhoneVerification(raw: string, userId: string | null)
       const text = newText()
       const res = await fetch(`${API}/sessions`, {
         method: 'POST', signal: AbortSignal.timeout(10_000),
-        headers: { authorization: `Bearer ${env.verifyKey}`, 'content-type': 'application/json' },
+        headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
         body: JSON.stringify({ phone, text }),
       })
       const j = (await res.json().catch(() => ({}))) as Record<string, string>
@@ -68,7 +70,7 @@ export async function checkPhoneVerification(sessionId: string, userId: string |
   if (v.usedAt) throw new AppError('Энэ баталгаажуулалт ашиглагдсан байна. Дахин эхлүүлнэ үү.')
   let phone: string | null = null
   if (sessionId.startsWith(DEV)) {
-    if (mode() !== 'dev') throw new AppError('Баталгаажуулалт олдсонгүй.', 404)
+    if ((await mode()).m !== 'dev') throw new AppError('Баталгаажуулалт олдсонгүй.', 404)
     if (Date.now() - v.createdAt.getTime() < 4000) return { status: 'PENDING' }
     phone = v.phone
   } else {
@@ -77,7 +79,7 @@ export async function checkPhoneVerification(sessionId: string, userId: string |
     if (s.sessionStatus === 'EXPIRED' || res.status === 404) return { status: 'EXPIRED' }
     if (s.sessionStatus !== 'VERIFIED') return { status: 'PENDING' }
     const pr = await fetch(`${API}/sessions/${encodeURIComponent(sessionId)}/phone`, {
-      signal: AbortSignal.timeout(10_000), cache: 'no-store', headers: { authorization: `Bearer ${mode() === 'live' ? env.verifyKey : ''}` },
+      signal: AbortSignal.timeout(10_000), cache: 'no-store', headers: { authorization: `Bearer ${(await mode()).key}` },
     })
     const p = (await pr.json().catch(() => ({}))) as { phone?: string }
     phone = pr.ok && p.phone ? phoneMn(p.phone) : null

@@ -8,6 +8,7 @@ import { env } from '@/lib/env'
 import { AppError } from '@/lib/errors'
 import { randomToken } from '@/lib/crypto'
 import { createSession, hashPassword, type Meta } from './service'
+import { integrations } from '@/modules/platform/integrations'
 
 export type Provider = 'google' | 'facebook'
 export const OAUTH_COOKIE = 'ts_oauth'
@@ -15,12 +16,17 @@ export const PROVIDERS: Provider[] = ['google', 'facebook']
 const FB = 'https://graph.facebook.com/v19.0'
 
 export const isProvider = (p: string): p is Provider => (PROVIDERS as string[]).includes(p)
-export const oauthEnabled = (p: Provider) => { const c = env.oauth(p); return !!(c.id && c.secret) }
+/** Client ID and secret from the super-admin panel (or .env as a fallback). */
+export async function oauthCreds(p: Provider) {
+  const v = await integrations()
+  return p === 'google' ? { id: v.googleId, secret: v.googleSecret } : { id: v.facebookId, secret: v.facebookSecret }
+}
+export const oauthEnabled = async (p: Provider) => { const c = await oauthCreds(p); return !!(c.id && c.secret) }
 export const redirectUri = (p: Provider) => `${env.appUrl}/api/auth/${p}/callback`
 
 /** Where to send the browser, plus the values kept in a short-lived cookie until the provider returns. */
-export function authorizeUrl(p: Provider) {
-  const c = env.oauth(p)
+export async function authorizeUrl(p: Provider) {
+  const c = await oauthCreds(p)
   const state = randomToken(24)
   const verifier = randomToken(48)
   if (p === 'google') {
@@ -43,7 +49,7 @@ async function json(res: Response) {
 }
 
 export async function fetchProfile(p: Provider, code: string, verifier: string): Promise<Profile> {
-  const c = env.oauth(p)
+  const c = await oauthCreds(p)
   const t = AbortSignal.timeout(10_000)
   if (p === 'google') {
     const tok = await json(await fetch('https://oauth2.googleapis.com/token', {
