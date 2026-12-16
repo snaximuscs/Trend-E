@@ -4,6 +4,7 @@ import { db } from '@/lib/db'
 import { env } from '@/lib/env'
 import { redis } from '@/lib/redis'
 import { decrypt, encrypt } from '@/lib/crypto'
+import { smtpConfig, type Smtp } from '@/modules/platform/integrations'
 
 export const QUEUE = 'trendshop-outbox'
 let queue: Queue | undefined
@@ -19,6 +20,33 @@ async function enqueue(channel: 'EMAIL' | 'TELEGRAM', storeId: string | null, pa
   }
 }
 
+/**
+ * Port 465 is TLS from the start, the others upgrade with STARTTLS. In a sandbox whose only way out is an
+ * HTTP CONNECT proxy (HTTPS_PROXY), the connection goes through it; the proxy must allow the mail port.
+ */
+export function mailer(s: Smtp) {
+  const proxy = process.env.HTTPS_PROXY || process.env.https_proxy
+  const local = /^(localhost|127\.|\[?::1)/.test(s.host)
+  return nodemailer.createTransport({
+    host: s.host, port: s.port, secure: s.port === 465, requireTLS: s.port === 587,
+    auth: s.user ? { user: s.user, pass: s.pass } : undefined,
+    connectionTimeout: 15_000, greetingTimeout: 15_000, socketTimeout: 30_000,
+    ...(proxy && !local ? { proxy } : {}),
+  })
+}
+
+/** Sends at once (not through the queue) so the panel can show the server's own error. */
+export async function sendTestEmail(to: string, s?: Smtp) {
+  const c = s ?? await smtpConfig()
+  if (!c.host) throw new Error('SMTP тохируулаагүй байна.')
+  const t = mailer(c)
+  try {
+    await t.sendMail({ from: c.from || c.user, to, subject: 'Trend Shop: туршилтын и-мэйл', text: `SMTP тохиргоо ажиллаж байна.\n${env.appUrl}` })
+  } finally {
+    t.close()
+  }
+}
+
 export const sendEmail = (storeId: string | null, to: string, subject: string, text: string) =>
   enqueue('EMAIL', storeId, { to, subject, text })
 
@@ -27,7 +55,7 @@ export async function notifyStore(storeId: string, type: string, title: string, 
   try {
     await db.notification.create({ data: { storeId, type, title, link } })
     const store = await db.store.findUnique({ where: { id: storeId }, select: { email: true, name: true, slug: true } })
-    if (store?.email && env.smtp().host) await sendEmail(storeId, store.email, `${store.name}: ${title}`, `${title}\n${link ? env.appUrl + link : ''}`)
+    if (store?.email && (await smtpConfig()).host) await sendEmail(storeId, store.email, `${store.name}: ${title}`, `${title}\n${link ? env.appUrl + link : ''}`)
     if (env.telegram().enabled && store?.slug === env.defaultStore) await enqueue('TELEGRAM', storeId, { text: title })
   } catch (e) {
     console.error('notify failed', (e as Error).message)
@@ -40,10 +68,14 @@ export async function deliver(id: string) {
   try {
     const p = JSON.parse(decrypt(job.payload))
     if (job.channel === 'EMAIL') {
-      const s = env.smtp()
+      const s = await smtpConfig()
       if (!s.host) throw new Error('SMTP is not configured')
-      const transport = nodemailer.createTransport({ host: s.host, port: s.port, secure: s.port === 465, auth: s.user ? { user: s.user, pass: s.pass } : undefined })
-      await transport.sendMail({ from: s.from || s.user, to: p.to, subject: p.subject, text: p.text })
+      const transport = mailer(s)
+      try {
+        await transport.sendMail({ from: s.from || s.user, to: p.to, subject: p.subject, text: p.text })
+      } finally {
+        transport.close()
+      }
     } else {
       const t = env.telegram()
       const res = await fetch(`https://api.telegram.org/bot${t.token}/sendMessage`, {

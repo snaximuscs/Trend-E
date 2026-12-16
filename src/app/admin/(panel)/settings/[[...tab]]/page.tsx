@@ -7,14 +7,14 @@ import { qpayCreds, savedQPay } from '@/modules/payments/qpay'
 import { canManageIntegrations } from '@/modules/platform/integrations'
 import { HOME_SECTIONS, sectionsOf } from '@/modules/stores/sections'
 import { ActionForm, Submit } from '@/components/forms'
-import { IntegrationsForm } from '@/components/integrations-form'
+import { IntegrationsForm, SmtpForm } from '@/components/integrations-form'
 import { SecurityPanel } from '@/components/security-panel'
 import { PageHead } from '@/components/ui'
 import { qpaySettings } from '../../actions'
 import { saveProviders, saveSettings } from '../actions'
 import { mediaUrl } from '@/lib/media-url'
 
-const TABS = { general: 'Ерөнхий', branding: 'Загвар', payment: 'Төлбөр', delivery: 'Хүргэлт', seo: 'SEO', integrations: 'Нэвтрэлт & SMS', security: 'Аюулгүй байдал' }
+const TABS = { general: 'Ерөнхий', branding: 'Загвар', payment: 'Төлбөр', delivery: 'Хүргэлт', seo: 'SEO', integrations: 'Нэвтрэлт & SMS', email: 'И-мэйл (SMTP)', security: 'Аюулгүй байдал' }
 
 export default async function Settings({ params }: { params: Promise<{ tab?: string[] }> }) {
   const tab = ((await params).tab?.[0] ?? 'general') as keyof typeof TABS
@@ -23,7 +23,7 @@ export default async function Settings({ params }: { params: Promise<{ tab?: str
   const ctx = await requireAdmin(tab === 'security' ? undefined : 'settings.manage')
   // platform-wide keys: a super admin or the owner of the main store
   const keysAllowed = await canManageIntegrations(ctx.user)
-  if (tab === 'integrations' && !keysAllowed) notFound()
+  if ((tab === 'integrations' || tab === 'email') && !keysAllowed) notFound()
   const s = ctx.store
   const input = (name: keyof typeof s, label: string, type = 'text') => <label key={name} className="label">{label}<input className="input" type={type} name={name} defaultValue={String(s[name] ?? '')} /></label>
   const area = (name: keyof typeof s, label: string) => <label key={name} className="label sm:col-span-2">{label}<textarea className="input" name={name} defaultValue={String(s[name] ?? '')} rows={4} /></label>
@@ -36,7 +36,7 @@ export default async function Settings({ params }: { params: Promise<{ tab?: str
   return (
     <>
       <PageHead title="Тохиргоо"><Link className="btn" target="_blank" href={base(s.slug) || '/'}>Дэлгүүрээ харах</Link></PageHead>
-      <nav className="mb-4 flex flex-wrap gap-2">{Object.entries(TABS).filter(([k]) => k !== 'integrations' || keysAllowed).map(([k, l]) => <Link key={k} className={`chip ${k === tab ? 'chip-on' : ''}`} href={`/admin/settings/${k}`}>{l}</Link>)}</nav>
+      <nav className="mb-4 flex flex-wrap gap-2">{Object.entries(TABS).filter(([k]) => !['integrations', 'email'].includes(k) || keysAllowed).map(([k, l]) => <Link key={k} className={`chip ${k === tab ? 'chip-on' : ''}`} href={`/admin/settings/${k}`}>{l}</Link>)}</nav>
       <div className="max-w-4xl">
         {tab === 'general' && (
           <ActionForm action={save('general')} className="card grid gap-3 sm:grid-cols-2">
@@ -114,6 +114,7 @@ export default async function Settings({ params }: { params: Promise<{ tab?: str
           </ActionForm>
         )}
         {tab === 'integrations' && <IntegrationsForm />}
+        {tab === 'email' && <SmtpForm email={ctx.user.email} />}
         {tab === 'security' && <SecurityPanel user={ctx.user} />}
       </div>
     </>

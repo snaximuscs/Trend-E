@@ -139,6 +139,27 @@ describe('integration keys from the super-admin panel', () => {
   })
 })
 
+describe('SMTP settings from the panel', () => {
+  it('uses the panel server as a whole, hides the password and falls back to .env', async () => {
+    const { smtpConfig, smtpStatus, saveIntegrations } = await import('@/modules/platform/integrations')
+    vi.stubEnv('SMTP_HOST', 'env.mail.test')
+    vi.stubEnv('SMTP_PASSWORD', 'env-pass')
+    expect((await smtpConfig()).host).toBe('env.mail.test')
+    await saveIntegrations({ name: 'test' }, { smtpHost: 'smtp.panel.test', smtpPort: '465', smtpUser: 'me@panel.test', smtpPassword: 'panel-pass', smtpFrom: 'Shop <me@panel.test>' })
+    const raw = await db.platformSetting.findMany({ where: { key: { startsWith: 'int.smtp.' } } })
+    expect(raw.some((r) => r.value.includes('panel-pass'))).toBe(false)
+    expect(await smtpConfig()).toEqual({ host: 'smtp.panel.test', port: 465, user: 'me@panel.test', pass: 'panel-pass', from: 'Shop <me@panel.test>' })
+    const st = await smtpStatus()
+    expect(st).toMatchObject({ source: 'panel', hasPassword: true })
+    expect(JSON.stringify(st)).not.toContain('panel-pass')
+    // no password saved in the panel: the .env one is never borrowed
+    await saveIntegrations({ name: 'test' }, { smtpPassword: null })
+    expect((await smtpConfig()).pass).toBe('')
+    await saveIntegrations({ name: 'test' }, { smtpHost: null, smtpPort: null, smtpUser: null, smtpFrom: null })
+    expect(await smtpConfig()).toMatchObject({ host: 'env.mail.test', pass: 'env-pass' })
+  })
+})
+
 describe('who may edit the platform keys', () => {
   it('allows a super admin and the main store owner, not other owners or staff', async () => {
     const { canManageIntegrations } = await import('@/modules/platform/integrations')

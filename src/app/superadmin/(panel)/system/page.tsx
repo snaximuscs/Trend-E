@@ -1,4 +1,5 @@
 import os from 'node:os'
+import { smtpConfig } from '@/modules/platform/integrations'
 import { db } from '@/lib/db'
 import { requireSuper } from '@/lib/web'
 import { env } from '@/lib/env'
@@ -17,7 +18,7 @@ export default async function System() {
   ])
   const rows: [string, string][] = [
     ['Өгөгдлийн сан', h.database], ['Redis', h.redis], ['Ажлын процесс (worker)', beat ? `сүүлд ${dateTime(new Date(beat.value))}` : 'хариу алга'],
-    ['SMTP', env.smtp().host ? 'тохируулсан' : 'тохируулаагүй'], ['Telegram', env.telegram().enabled ? 'асаалттай' : 'унтраалттай'],
+    ['SMTP', (await smtpConfig()).host ? 'тохируулсан' : 'тохируулаагүй'], ['Telegram', env.telegram().enabled ? 'асаалттай' : 'унтраалттай'],
     ['Хүлээгдэж буй мэдэгдэл', String(pending)], ['Оруулсан файл', `${Math.round((storage._sum.size ?? 0) / 1048576)} MB`],
     ['Node', process.version], ['Ажилласан хугацаа', `${Math.round(process.uptime() / 3600)} цаг`], ['Санах ой', `${Math.round(process.memoryUsage().rss / 1048576)} MB / чөлөөтэй ${Math.round(os.freemem() / 1048576)} MB`],
   ]
