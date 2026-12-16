@@ -1,6 +1,7 @@
 import './globals.css'
 import type { Metadata, Viewport } from 'next'
 import { Manrope, Montserrat, Unbounded } from 'next/font/google'
+import { ServiceWorkerRegister } from '@/components/sw-register'
 
 // Ү/Ө (cyrillic-ext) come from Montserrat below, so Unbounded needs only latin + cyrillic
 const display = Unbounded({ subsets: ['latin', 'cyrillic'], variable: '--font-display', display: 'swap', weight: ['500', '700', '800'] })
@@ -13,15 +14,16 @@ export const metadata: Metadata = {
   metadataBase: new URL(process.env.APP_URL || 'http://localhost:3000'),
   title: { default: 'Trend Shop — Цахим дэлгүүр', template: '%s — Trend Shop' },
   description: 'Trend Shop онлайн дэлгүүр: захиалга, хүргэлт, орон нутагт илгээх үйлчилгээ.',
-  icons: '/favicon.svg',
+  icons: { icon: '/favicon.svg', apple: '/icons/apple-touch-icon.png' },
+  appleWebApp: { capable: true, title: 'Trend Shop', statusBarStyle: 'black-translucent' },
 }
-export const viewport: Viewport = { width: 'device-width', initialScale: 1 }
+export const viewport: Viewport = { width: 'device-width', initialScale: 1, themeColor: '#110e1c' }
 export const dynamic = 'force-dynamic'
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="mn" className={`${display.variable} ${ext.variable} ${body.variable}`} suppressHydrationWarning>
-      <body>{children}</body>
+      <body>{children}<ServiceWorkerRegister /></body>
     </html>
   )
 }

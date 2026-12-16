@@ -81,6 +81,8 @@ describe('order filters', () => {
 
 describe('platform administration', () => {
   it('keeps at least one super administrator and no self-suspension', async () => {
+    // other test files also create super admins; make this one the last, whatever order the files ran in
+    await db.user.updateMany({ where: { isSuperAdmin: true, id: { not: admin } }, data: { isSuperAdmin: false } })
     await expect(setSuperAdmin(actor, admin, false)).rejects.toThrow('Сүүлчийн')
     await expect(setUserSuspended({ name: 'Root', userId: admin }, admin, true)).rejects.toThrow()
   })

@@ -10,10 +10,31 @@ import { mediaUrl } from '@/lib/media-url'
 
 type Hit = { name: string; slug: string; price: number; image: string | null }
 
+/** Live countdown to a time in ms. Renders nothing until mounted, so server and browser markup agree. */
+export function Countdown({ to, className = '' }: { to: number; className?: string }) {
+  const [now, setNow] = useState<number | null>(null)
+  useEffect(() => {
+    setNow(Date.now())
+    const t = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(t)
+  }, [])
+  if (now === null) return <span className={className} aria-hidden>&nbsp;</span>
+  const left = Math.max(0, to - now)
+  if (!left) return <span className={className}>Дууслаа</span>
+  const d = Math.floor(left / 86400_000)
+  const parts = [Math.floor(left / 3600_000) % 24, Math.floor(left / 60_000) % 60, Math.floor(left / 1000) % 60].map((x) => String(x).padStart(2, '0'))
+  return (
+    <span className={`tabular-nums ${className}`} role="timer" aria-label={`${d ? `${d} өдөр ` : ''}${parts[0]} цаг ${parts[1]} минут үлдлээ`}>
+      {d > 0 && <>{d}<small className="mx-0.5 opacity-70">өдөр</small> </>}{parts.join(':')}
+    </span>
+  )
+}
+
 export function SearchBox({ slug, base }: { slug: string; base: string }) {
   const router = useRouter()
   const [q, setQ] = useState('')
   const [hits, setHits] = useState<Hit[]>([])
+  const [cats, setCats] = useState<{ name: string; slug: string }[]>([])
   const [recent, setRecent] = useState<string[]>([])
   const [open, setOpen] = useState(false)
   useEffect(() => {
@@ -21,7 +42,7 @@ export function SearchBox({ slug, base }: { slug: string; base: string }) {
     const ctl = new AbortController()
     const t = setTimeout(async () => {
       const res = await fetch(`/api/v1/search?store=${slug}&q=${encodeURIComponent(q)}`, { signal: ctl.signal }).catch(() => null)
-      if (res?.ok) setHits((await res.json()).items)
+      if (res?.ok) { const data = await res.json(); setHits(data.items); setCats(data.categories ?? []) }
     }, 250)
     return () => { clearTimeout(t); ctl.abort() }
   }, [q, slug])
@@ -40,14 +61,22 @@ export function SearchBox({ slug, base }: { slug: string; base: string }) {
     <form role="search" className="relative w-full" onSubmit={(e) => { e.preventDefault(); go(q) }} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false) }}>
       <Search size={18} className="pointer-events-none absolute top-3 left-3.5 text-muted" />
       <input className="input !rounded-full !pl-10" type="search" aria-label="Бараа хайх" placeholder="Бараа хайх..." value={q} onFocus={focus} onChange={(e) => setQ(e.target.value)} />
-      {open && (q.trim().length >= 2 ? hits.length > 0 : recent.length > 0) && (
+      {open && (q.trim().length >= 2 ? hits.length + cats.length > 0 : recent.length > 0) && (
         <div className="enter absolute inset-x-0 top-12 z-40 max-h-96 overflow-auto rounded-2xl border border-line bg-surface p-2 shadow-xl">
           {q.trim().length >= 2
-            ? hits.map((h) => (
+            ? <>
+              {cats.length > 0 && (
+                <div className="flex flex-wrap gap-1.5 p-2">
+                  {cats.map((c) => <Link key={c.slug} href={`${base}/category/${c.slug}`} onClick={() => setOpen(false)} className="chip">{c.name}</Link>)}
+                </div>
+              )}
+              {hits.map((h) => (
               <Link key={h.slug} href={`${base}/product/${h.slug}`} onClick={() => setOpen(false)} className="flex items-center gap-3 rounded-xl p-2 hover:bg-tint">
                 {h.image ? <img src={mediaUrl(h.image, true)} alt="" width={40} height={40} className="size-10 rounded-lg object-contain" /> : <span className="size-10" />}
                 <span className="flex-1 text-sm">{h.name}</span><b className="text-sm">{money(h.price)}</b>
-              </Link>))
+              </Link>))}
+              <button type="button" onClick={() => go(q)} className="flex w-full items-center gap-2 rounded-xl p-2 text-left text-sm text-primary hover:bg-tint"><Search size={15} />&ldquo;{q.trim()}&rdquo; бүх илэрц</button>
+            </>
             : <>
               <p className="px-2 py-1 text-xs text-muted">Сүүлд хайсан</p>
               {recent.map((r) => <button type="button" key={r} onClick={() => go(r)} className="block w-full rounded-lg p-2 text-left text-sm hover:bg-tint">{r}</button>)}

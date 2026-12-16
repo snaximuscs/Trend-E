@@ -10,6 +10,7 @@ import { ActionForm, Submit } from './forms'
 import { StoreSidebar } from './store-nav'
 import { Empty, Pager, pageOf } from './ui'
 import { mediaUrl } from '@/lib/media-url'
+import { fuzzyProductIds } from '@/modules/search/service'
 
 export const cardInclude = {
   images: { orderBy: { sortOrder: 'asc' }, take: 1 },
@@ -89,7 +90,8 @@ export async function Catalog({ slug, storeId, title, path, search, fixed = {} }
     ...(s.stock ? { inventory: { some: { quantity: { gt: 0 } } } } : {}),
   }
   const and: Prisma.ProductWhereInput[] = [visible(storeId), { variants: { some: variant } }]
-  if (q) and.push({ OR: [{ name: { contains: q } }, { tags: { contains: q } }, { summary: { contains: q } }] })
+  const textMatch: Prisma.ProductWhereInput = q ? { OR: [{ name: { contains: q } }, { tags: { contains: q } }, { summary: { contains: q } }] } : {}
+  if (q) and.push(textMatch)
   if (s.category) and.push({ categoryId: { in: catIds ?? [] } })
   if (s.brand) and.push({ brandId: brand?.id ?? '-' })
   if (num(s.min) !== undefined) and.push({ price: { gte: num(s.min) } })
@@ -100,6 +102,12 @@ export async function Catalog({ slug, storeId, title, path, search, fixed = {} }
       { OR: [{ saleEndsAt: null }, { saleEndsAt: { gte: new Date(now.getTime() - 86400_000) } }] })
   }
   const page = pageOf(s.page)
+  // nothing matched the exact text: fall back to forgiving matches (Latin typing, Ү/У, typos)
+  let loose = false
+  if (q && !(await db.product.count({ where: { AND: and } }))) {
+    const ids = await fuzzyProductIds(storeId, q)
+    if (ids.length) { and[and.indexOf(textMatch)] = { id: { in: ids } }; loose = true }
+  }
   const where = { AND: and }
   const [total, products] = await Promise.all([
     db.product.count({ where }),
@@ -118,6 +126,7 @@ export async function Catalog({ slug, storeId, title, path, search, fixed = {} }
       <StoreSidebar slug={slug} storeId={storeId} active={cat?.slug} />
       <div className="min-w-0">
         <h1 className="shelf">{cat?.name ?? brand?.name ?? title}</h1>
+        {loose && <p className="mt-1 text-sm text-muted">&ldquo;{q}&rdquo; гэсэн яг тохирох бараа олдсонгүй. Ойролцоо илэрцүүд:</p>}
         <details className="panel mt-3 p-4">
           <summary className="cursor-pointer font-semibold">Шүүлтүүр</summary>
           <form action={action} className="mt-3 grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-4">

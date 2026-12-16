@@ -1,12 +1,12 @@
 import Link from 'next/link'
-import { ArrowRight, PackageOpen } from 'lucide-react'
+import { ArrowRight, PackageOpen, Zap } from 'lucide-react'
 import { db } from '@/lib/db'
 import { base, getStore } from '@/lib/web'
 import { money } from '@/lib/format'
 import { StoreSidebar } from '@/components/store-nav'
-import { currentPrice } from '@/modules/products/service'
+import { currentPrice, saleEndsAtMs } from '@/modules/products/service'
 import { cardInclude, ProductGrid, visible, type CardProduct } from '@/components/catalog'
-import { Carousel, RecentlyViewed } from '@/components/shop-client'
+import { Carousel, Countdown, RecentlyViewed } from '@/components/shop-client'
 import { HOME_SECTIONS, sectionsOf } from '@/modules/stores/sections'
 import { mediaUrl } from '@/lib/media-url'
 
@@ -23,6 +23,8 @@ export default async function Home({ params }: { params: Promise<{ store: string
   // top-level categories, then their shelf products, run alongside the other queries
   const topCategories = db.category.findMany({ where: { storeId: store.id, parentId: null }, orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }] })
   const shelfQuery: Promise<CardProduct[]> = topCategories.then((cs) => cs.length ? db.product.findMany({ where: { AND: [where, { categoryId: { in: cs.map((c) => c.id) } }] }, include: cardInclude, orderBy: { createdAt: 'desc' }, take: cs.length * 8 }) : [])
+  // flash deal: sales that end within a week, soonest first
+  const flashQuery: Promise<CardProduct[]> = list({ salePrice: { not: null }, saleEndsAt: { gte: new Date(now.getTime() - 86400_000), lte: new Date(now.getTime() + 7 * 86400_000) } }, { saleEndsAt: 'asc' })
   const [categories, banners, featured, fresh, best, sale] = await Promise.all([
     topCategories,
     db.banner.findMany({
@@ -35,7 +37,8 @@ export default async function Home({ params }: { params: Promise<{ store: string
     list({ salePrice: { not: null }, OR: [{ saleEndsAt: null }, { saleEndsAt: { gte: new Date(now.getTime() - 86400_000) } }] }),
   ])
   const hero = banners.filter((x) => x.placement === 'HERO')
-  const shelfPool = await shelfQuery
+  const [shelfPool, flashPool] = await Promise.all([shelfQuery, flashQuery])
+  const flash = flashPool.map((p) => ({ p, end: saleEndsAtMs(p, now) })).filter((x): x is { p: CardProduct; end: number } => x.end !== null).slice(0, 4)
   const shelves = categories
     .map((c) => ({ category: c, products: shelfPool.filter((p) => p.categoryId === c.id).slice(0, 4) }))
     .filter((x) => x.products.length > 1) // a lone product looks like a gap
@@ -103,6 +106,21 @@ export default async function Home({ params }: { params: Promise<{ store: string
             <p className="mt-2 max-w-md text-muted">Бид дэлгүүрээ бэлдэж байна. Асуух зүйл байвал бидэнтэй холбогдоорой.</p>
             <Link href={`${b}/contact`} className="pill mt-6">Холбоо барих <ArrowRight size={14} /></Link>
           </div>
+        )}
+
+        {flash.length > 0 && (
+          <section className="glow-soft grain relative mt-8 overflow-hidden rounded-[1.6rem] p-5 md:p-7" aria-labelledby="flash">
+            <div className="relative z-10 mb-5 flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <span className="inline-flex items-center gap-1.5 text-[0.65rem] font-bold tracking-[0.25em] text-lime uppercase"><Zap size={13} fill="currentColor" />Flash deal</span>
+                <h2 id="flash" className="headline mt-1">Хямдрал дуусахад</h2>
+              </div>
+              <Countdown to={Math.min(...flash.map((x) => x.end))} className="display rounded-xl bg-lime px-4 py-2 text-xl font-extrabold text-night md:text-2xl" />
+            </div>
+            <div className="relative z-10 rounded-[1.2rem] bg-surface p-4 text-ink">
+              <ProductGrid slug={slug} products={flash.map((x) => x.p)} />
+            </div>
+          </section>
         )}
 
         {sections.includes('new') && fresh.length > 0 && fresh_(fresh.slice(0, 4)) && (

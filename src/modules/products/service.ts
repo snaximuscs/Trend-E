@@ -53,6 +53,13 @@ export function currentPrice(
   return { price: onSale ? p.salePrice! : p.price, original: p.price }
 }
 
+/** When a running sale stops, in ms; null when it has no end date or is not on sale. Matches currentPrice. */
+export function saleEndsAtMs(p: Parameters<typeof currentPrice>[0], now = new Date()) {
+  if (!p.saleEndsAt) return null
+  const { price, original } = currentPrice(p, null, now)
+  return price < original ? p.saleEndsAt.getTime() + 86400_000 : null
+}
+
 async function assertRefs(tx: Tx, storeId: string, categoryId: string | null, brandId: string | null) {
   if (categoryId && !(await tx.category.findFirst({ where: { id: categoryId, storeId } }))) throw notFound('Ангилал')
   if (brandId && !(await tx.brand.findFirst({ where: { id: brandId, storeId } }))) throw notFound('Брэнд')

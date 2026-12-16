@@ -60,12 +60,12 @@ function Toast({ text, at }: { text: string; at: object }) {
   )
 }
 
-export function Submit({ children, className = 'btn btn-primary', name, value, label }: {
-  children: ReactNode; className?: string; name?: string; value?: string; label?: string
+export function Submit({ children, className = 'btn btn-primary', name, value, label, id }: {
+  children: ReactNode; className?: string; name?: string; value?: string; label?: string; id?: string
 }) {
   const { pending } = useFormStatus()
   return (
-    <button className={className} disabled={pending} name={name} value={value} aria-label={label} title={label}>
+    <button id={id} className={className} disabled={pending} name={name} value={value} aria-label={label} title={label}>
       {pending && <Loader2 size={15} className="animate-spin" />}{children}
     </button>
   )

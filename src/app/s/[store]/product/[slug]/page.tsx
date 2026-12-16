@@ -1,14 +1,14 @@
 import { notFound } from 'next/navigation'
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { Heart, Share2 } from 'lucide-react'
+import { Heart, Share2, Truck } from 'lucide-react'
 import { db } from '@/lib/db'
 import { base, currentUser, getStore } from '@/lib/web'
 import { env } from '@/lib/env'
 import { date } from '@/lib/format'
-import { currentPrice } from '@/modules/products/service'
+import { currentPrice, saleEndsAtMs } from '@/modules/products/service'
 import { cardInclude, ProductGrid, visible } from '@/components/catalog'
-import { ProductBuy } from '@/components/product-client'
+import { DeliveryEstimate, ProductBuy } from '@/components/product-client'
 import { StoreSidebar } from '@/components/store-nav'
 import { RecentlyViewed } from '@/components/shop-client'
 import { ActionForm, Submit } from '@/components/forms'
@@ -44,11 +44,15 @@ export default async function ProductPage({ params }: P) {
   const { s, store, product: p } = await load(params)
   const b = base(s)
   const user = await currentUser()
-  const [reviews, related, category, liked] = await Promise.all([
+  const [reviews, related, category, liked, zones, pickups, address] = await Promise.all([
     db.review.findMany({ where: { storeId: store.id, productId: p.id, approved: true }, orderBy: { createdAt: 'desc' }, take: 30 }),
     db.product.findMany({ where: { AND: [visible(store.id), { categoryId: p.categoryId, id: { not: p.id } }] }, include: cardInclude, take: 4 }),
     p.categoryId ? db.category.findFirst({ where: { id: p.categoryId, storeId: store.id } }) : null,
     user ? db.wishlistItem.findUnique({ where: { userId_productId: { userId: user.id, productId: p.id } } }) : null,
+    db.deliveryZone.findMany({ where: { storeId: store.id, active: true }, orderBy: [{ method: 'asc' }, { city: 'asc' }, { district: 'asc' }], select: { method: true, city: true, district: true, fee: true, eta: true } }),
+    db.pickupLocation.findMany({ where: { storeId: store.id, active: true }, select: { name: true, address: true, hours: true } }),
+    // a signed-in shopper sees their own district first
+    user ? db.customerAddress.findFirst({ where: { storeId: store.id, customer: { userId: user.id } }, select: { city: true, district: true } }) : null,
   ])
   const variants = p.variants.map((v) => ({
     id: v.id, sku: v.sku, color: v.color, size: v.size, option: v.option, imageId: v.imageId,
@@ -74,7 +78,7 @@ export default async function ProductPage({ params }: P) {
       <nav aria-label="Замчлал" className="mb-4 text-sm text-muted">
         <Link href={b || '/'}>Нүүр</Link>{category && <> / <Link href={`${b}/category/${category.slug}`}>{category.name}</Link></>} / {p.name}
       </nav>
-      <ProductBuy name={p.name} images={p.images.map((i) => i.mediaId)} variants={variants} action={addToCart.bind(null, s)} />
+      <ProductBuy name={p.name} images={p.images.map((i) => i.mediaId)} variants={variants} action={addToCart.bind(null, s)} saleEnds={saleEndsAtMs(p)} />
 
       <div className="mt-4 flex flex-wrap gap-2">
         <ActionForm action={toggleWishlist.bind(null, s, p.id)}>
@@ -90,8 +94,10 @@ export default async function ProductPage({ params }: P) {
             <dl className="text-sm">{specs.map(([k, v], i) => <div key={i} className="flex justify-between gap-3 border-b border-line py-1.5"><dt className="text-muted">{k}</dt><dd className="text-right">{v}</dd></div>)}</dl>
           </section>
         )}
-        <section className="card text-sm"><h2 className="mb-2">Хүргэлт ба буцаалт</h2>
-          <p>Очиж авах, хотын хүргэлт, орон нутагт илгээх боломжтой. Тариф захиалгын үед харагдана.</p>
+        <section className="card text-sm"><h2 className="mb-3 flex items-center gap-2"><Truck size={18} className="text-primary" />Хүргэлт ба буцаалт</h2>
+          {zones.length || pickups.length
+            ? <DeliveryEstimate zones={zones} pickups={pickups} freeFrom={store.freeShippingFrom} price={variants[0].price} initial={address} />
+            : <p>Хүргэлтийн нөхцөл захиалгын үед харагдана.</p>}
           {store.returnsText && <p className="mt-2 line-clamp-4 whitespace-pre-line">{store.returnsText}</p>}
           <Link className="mt-2 inline-block text-primary" href={`${b}/returns`}>Буцаалтын нөхцөл</Link>
         </section>
