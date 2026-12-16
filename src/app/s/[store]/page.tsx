@@ -3,10 +3,10 @@ import { ArrowRight, PackageOpen, Zap } from 'lucide-react'
 import { db } from '@/lib/db'
 import { base, getStore } from '@/lib/web'
 import { money } from '@/lib/format'
-import { StoreSidebar } from '@/components/store-nav'
+import { categoryIcon, StoreSidebar } from '@/components/store-nav'
 import { currentPrice, saleEndsAtMs } from '@/modules/products/service'
 import { cardInclude, ProductGrid, visible, type CardProduct } from '@/components/catalog'
-import { Carousel, Countdown, RecentlyViewed } from '@/components/shop-client'
+import { Carousel, Countdown, RecentlyViewed, Tabs } from '@/components/shop-client'
 import { HOME_SECTIONS, sectionsOf } from '@/modules/stores/sections'
 import { mediaUrl } from '@/lib/media-url'
 
@@ -25,7 +25,7 @@ export default async function Home({ params }: { params: Promise<{ store: string
   const shelfQuery: Promise<CardProduct[]> = topCategories.then((cs) => cs.length ? db.product.findMany({ where: { AND: [where, { categoryId: { in: cs.map((c) => c.id) } }] }, include: cardInclude, orderBy: { createdAt: 'desc' }, take: cs.length * 8 }) : [])
   // flash deal: sales that end within a week, soonest first
   const flashQuery: Promise<CardProduct[]> = list({ salePrice: { not: null }, saleEndsAt: { gte: new Date(now.getTime() - 86400_000), lte: new Date(now.getTime() + 7 * 86400_000) } }, { saleEndsAt: 'asc' })
-  const [categories, banners, featured, fresh, best, sale] = await Promise.all([
+  const [categories, banners, featured, fresh, best, sale, total, onSale, allCategories, covers] = await Promise.all([
     topCategories,
     db.banner.findMany({
       where: { storeId: store.id, active: true, AND: [{ OR: [{ startsAt: null }, { startsAt: { lte: now } }] }, { OR: [{ endsAt: null }, { endsAt: { gte: new Date(now.getTime() - 86400_000) } }] }] },
@@ -35,6 +35,11 @@ export default async function Home({ params }: { params: Promise<{ store: string
     list({}),
     list({ soldCount: { gt: 0 } }, { soldCount: 'desc' }),
     list({ salePrice: { not: null }, OR: [{ saleEndsAt: null }, { saleEndsAt: { gte: new Date(now.getTime() - 86400_000) } }] }),
+    db.product.count({ where }),
+    db.product.count({ where: { AND: [where, { salePrice: { not: null } }] } }),
+    // category rail pictures: best sellers first, from any depth of the tree
+    db.category.findMany({ where: { storeId: store.id }, select: { id: true, parentId: true } }),
+    db.product.findMany({ where: { AND: [where, { categoryId: { not: null } }, { images: { some: {} } }] }, select: { categoryId: true, images: { select: { mediaId: true }, orderBy: { sortOrder: 'asc' }, take: 1 } }, orderBy: [{ soldCount: 'desc' }, { createdAt: 'desc' }], take: 300 }),
   ])
   const hero = banners.filter((x) => x.placement === 'HERO')
   const [shelfPool, flashPool] = await Promise.all([shelfQuery, flashQuery])
@@ -48,7 +53,7 @@ export default async function Home({ params }: { params: Promise<{ store: string
     <Link key={title + link} href={link} className={`${frame} group`}>
       <div className="relative z-10 max-w-[58%] pl-6 md:pl-12">
         <span className="text-[0.65rem] font-bold tracking-[0.25em] text-lime uppercase">Онцлох</span>
-        <h2 className="mt-2 line-clamp-3 !text-2xl leading-[1.05] font-extrabold md:!text-5xl">{title}</h2>
+        <h2 className="mt-2 line-clamp-3 bg-linear-to-br from-white from-45% to-lime bg-clip-text pb-1 !text-2xl leading-[1.05] font-extrabold text-transparent md:!text-5xl">{title}</h2>
         {subtitle && <p className="mt-3 opacity-80 md:text-lg">{subtitle}</p>}
         <span className="pill pill-lime mt-5">Дэлгэрэнгүй <ArrowRight size={14} className="transition-transform duration-300 group-hover:translate-x-1" /></span>
       </div>
@@ -83,6 +88,19 @@ export default async function Home({ params }: { params: Promise<{ store: string
       <div><span className="num">{String(++n).padStart(2, '0')}</span><h2 className={cls}>{title}</h2></div>{more(href)}
     </div>
   )
+  // "updated" tells the truth: days since the newest product went up
+  const age = fresh[0] ? Math.floor((now.getTime() - fresh[0].createdAt.getTime()) / 86400_000) : null
+  const updated = age === null ? null : age < 1 ? 'Өнөөдөр' : age < 2 ? 'Өчигдөр' : `${age} хоногийн өмнө`
+  const stats: [string, string][] = [['Бараа', total.toLocaleString('en-US')], ['Ангилал', String(categories.length)], ['Хямдралтай', String(onSale)]]
+  const parent = new Map(allCategories.map((c) => [c.id, c.parentId]))
+  const rootOf = (id: string) => { let c = id; for (let i = 0; i < 8 && parent.get(c); i++) c = parent.get(c)!; return c }
+  const coverOf = new Map<string, string>()
+  for (const p of covers) { const r = rootOf(p.categoryId!); if (!coverOf.has(r) && p.images[0]) coverOf.set(r, p.images[0].mediaId) }
+  const cover = (id: string) => coverOf.get(id)
+  const tabs = sections.map((key) => {
+    const [products, href] = data[key] ?? [[], '']
+    return { key, label: HOME_SECTIONS[key], href, products: products.slice(0, 4) }
+  }).filter((t) => t.products.length)
   // the band repeats real category names twice so the loop is seamless
   const band = categories.slice(0, 10).map((c) => c.name)
 
@@ -98,7 +116,39 @@ export default async function Home({ params }: { params: Promise<{ store: string
             </div>
           </div>
         )}
-        <div className="mt-4 flex gap-2 overflow-x-auto pb-1 lg:hidden">{categories.map((c) => <Link key={c.id} className="chip" href={`${b}/category/${c.slug}`}>{c.name}</Link>)}</div>
+        {fresh.length > 0 && updated && (
+          <dl className="rail -mx-1 mt-4 flex gap-3 overflow-x-auto px-1 md:mx-0 md:grid md:grid-cols-4 md:px-0">
+            {stats.map(([k, v]) => (
+              <div key={k} className="panel w-32 shrink-0 px-4 py-3 md:w-auto">
+                <dt className="text-[0.65rem] font-bold tracking-[0.18em] text-muted uppercase">{k}</dt>
+                <dd className="display mt-0.5 text-2xl font-extrabold tabular-nums">{v}</dd>
+              </div>
+            ))}
+            <div className="panel shrink-0 px-4 py-3">
+              <dt className="flex items-center gap-1.5 text-[0.65rem] font-bold tracking-[0.18em] text-muted uppercase"><span className="live" aria-hidden />Шинэчлэгдсэн</dt>
+              <dd className="display mt-0.5 text-2xl font-extrabold">{updated}</dd>
+            </div>
+          </dl>
+        )}
+        {categories.length > 0 && (
+          <nav aria-label="Ангиллууд" className="rail -mx-1 mt-6 flex snap-x gap-3 overflow-x-auto px-1 pb-2">
+            {/* pictured categories lead; the rest show their icon */}
+            {[...categories].sort((x, y) => Number(!cover(x.id)) - Number(!cover(y.id))).map((c, i) => {
+              const img = cover(c.id)
+              const Icon = categoryIcon(c)
+              return (
+                <Link key={c.id} href={`${b}/category/${c.slug}`} className="group w-[5.5rem] shrink-0 snap-start text-center md:w-28">
+                  <span className="grid aspect-square place-items-center overflow-hidden rounded-[1.3rem] p-3 text-night transition-[transform,box-shadow] duration-500 ease-[var(--ease)] group-hover:-translate-y-1.5 group-hover:shadow-[0_16px_30px_-16px_var(--primary)]" style={{ background: TILES[i % TILES.length] }}>
+                    {img
+                      ? <img src={mediaUrl(img, true)} alt="" loading="lazy" decoding="async" className="size-full object-contain mix-blend-multiply transition-transform duration-700 ease-[var(--ease)] group-hover:scale-110" />
+                      : <Icon size={34} strokeWidth={1.6} className="transition-transform duration-500 ease-[var(--spring)] group-hover:scale-110 group-hover:-rotate-6" />}
+                  </span>
+                  <span className="mt-2 block truncate text-xs font-semibold transition-colors group-hover:text-primary">{c.name}</span>
+                </Link>
+              )
+            })}
+          </nav>
+        )}
         {!fresh.length && (
           <div className="panel grain relative grid place-items-center overflow-hidden px-6 py-16 text-center">
             <span className="grid size-16 -rotate-6 place-items-center rounded-2xl bg-lime text-night shadow-[4px_4px_0_var(--primary)]"><PackageOpen size={30} /></span>
@@ -149,16 +199,7 @@ export default async function Home({ params }: { params: Promise<{ store: string
           </section>
         ))}
 
-        {sections.map((key) => {
-          const [products, href] = data[key] ?? [[], '']
-          if (!products.length || !fresh_(products.slice(0, 4))) return null
-          return (
-            <section key={key} className="mt-12">
-              {head(HOME_SECTIONS[key], href)}
-              <ProductGrid slug={slug} products={products.slice(0, 4)} />
-            </section>
-          )
-        })}
+        {tabs.length > 0 && <Tabs title="Танд зориулав" tabs={tabs.map(({ products, ...t }) => ({ ...t, panel: <ProductGrid slug={slug} products={products} /> }))} />}
         <RecentlyViewed slug={slug} base={b} />
       </div>
     </div>

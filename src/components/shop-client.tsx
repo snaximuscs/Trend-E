@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal, useFormStatus } from 'react-dom'
 import { usePathname, useRouter } from 'next/navigation'
-import { CheckCircle2, ChevronDown, Heart, LogOut, Moon, Package, Search, ShoppingBag, Sun, UserRound, X } from 'lucide-react'
+import { ArrowRight, CheckCircle2, ChevronDown, Heart, LogOut, Moon, Package, Search, ShoppingBag, Sun, UserRound, X } from 'lucide-react'
 import { logoutAction } from '@/app/auth-actions'
 import { money } from '@/lib/format'
 import { mediaUrl } from '@/lib/media-url'
@@ -128,26 +128,62 @@ export function Drawer({ count, children }: { count: number; children: ReactNode
 
 export function Carousel({ slides }: { slides: ReactNode[] }) {
   const [i, setI] = useState(0)
+  // the first slide paints at once (it is the page's largest image); later ones slide in
+  const [moved, setMoved] = useState(false)
   const [paused, setPaused] = useState(false)
+  const go = (n: number) => { setMoved(true); setI(n) }
   useEffect(() => {
     if (slides.length < 2 || paused || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    const t = setInterval(() => setI((v) => (v + 1) % slides.length), 6000)
+    const t = setInterval(() => { setMoved(true); setI((v) => (v + 1) % slides.length) }, 6000)
     return () => clearInterval(t)
   }, [slides.length, paused])
   if (!slides.length) return null
   return (
     <div className="relative" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}>
-      <div key={i} className="rise">{slides[i % slides.length]}</div>
+      <div key={i} className={moved ? 'rise' : ''}>{slides[i % slides.length]}</div>
       {slides.length > 1 && (
         <div className="absolute inset-x-0 bottom-1 z-10 flex justify-center">
           {slides.map((_, n) => (
-            <button key={n} type="button" className="grid size-7 cursor-pointer place-items-center" aria-label={`${n + 1}-р слайд`} aria-current={n === i % slides.length} onClick={() => setI(n)}>
+            <button key={n} type="button" className="grid size-7 cursor-pointer place-items-center" aria-label={`${n + 1}-р слайд`} aria-current={n === i % slides.length} onClick={() => go(n)}>
               <span className={`block h-2.5 rounded-full bg-white shadow transition-all duration-500 ease-[var(--ease)] ${n === i % slides.length ? 'w-7' : 'w-2.5 opacity-45'}`} />
             </button>
           ))}
         </div>
       )}
     </div>
+  )
+}
+
+/** Segmented switch between panels the server already rendered; "Бүгд" follows the open one. */
+export function Tabs({ title, tabs }: { title: string; tabs: { key: string; label: string; href: string; panel: ReactNode }[] }) {
+  const [on, setOn] = useState(0)
+  const panel = useRef<HTMLDivElement>(null)
+  const cur = tabs[Math.min(on, tabs.length - 1)]
+  // cards in a freshly opened panel were never seen by the scroll-reveal observer
+  useEffect(() => { panel.current?.querySelectorAll('[data-reveal]').forEach((el) => el.classList.add('is-in')) }, [on])
+  if (!cur) return null
+  const move = (e: React.KeyboardEvent, n: number) => {
+    const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+    if (!step) return
+    const next = (n + step + tabs.length) % tabs.length
+    setOn(next)
+    document.getElementById(`tab-${tabs[next].key}`)?.focus()
+  }
+  return (
+    <section className="mt-12" aria-labelledby="picks">
+      <div data-reveal className="mb-5 flex flex-wrap items-end justify-between gap-3">
+        <div className="grid gap-3">
+          <h2 id="picks" className="headline">{title}</h2>
+          <div role="tablist" aria-label={title} className="seg">
+            {tabs.map((t, n) => (
+              <button key={t.key} id={`tab-${t.key}`} type="button" role="tab" aria-selected={n === on} aria-controls={`panel-${t.key}`} tabIndex={n === on ? 0 : -1} onClick={() => setOn(n)} onKeyDown={(e) => move(e, n)} className="seg-btn">{t.label}</button>
+            ))}
+          </div>
+        </div>
+        <Link href={cur.href} className="group flex items-center gap-1 text-sm font-bold text-primary">Бүгд <ArrowRight size={15} className="transition-transform duration-300 group-hover:translate-x-1" /></Link>
+      </div>
+      <div key={cur.key} ref={panel} id={`panel-${cur.key}`} role="tabpanel" aria-labelledby={`tab-${cur.key}`} className="rise">{cur.panel}</div>
+    </section>
   )
 }
 

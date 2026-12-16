@@ -1,11 +1,13 @@
 import Link from 'next/link'
 import type { Metadata } from 'next'
-import { Heart, Home, LayoutGrid, Search, ShoppingBag, UserRound } from 'lucide-react'
+import { ArrowRight, Heart, Home, LayoutGrid, Search, ShoppingBag, UserRound, Zap } from 'lucide-react'
 import { db } from '@/lib/db'
 import { base, CART_COOKIE, currentUser, FLASH_COOKIE, getCookie, getStore, shopDark } from '@/lib/web'
 import { money } from '@/lib/format'
 import { cartView, findCart } from '@/modules/cart/service'
-import { Drawer, Flash, Reveal, SearchBox, ThemeToggle, UserMenu } from '@/components/shop-client'
+import { Countdown, Drawer, Flash, Reveal, SearchBox, ThemeToggle, UserMenu } from '@/components/shop-client'
+import { cardInclude, visible } from '@/components/catalog'
+import { currentPrice, saleEndsAtMs } from '@/modules/products/service'
 import { CartLines } from '@/components/cart-lines'
 import { Empty } from '@/components/ui'
 import { mediaUrl } from '@/lib/media-url'
@@ -34,10 +36,15 @@ export default async function ShopLayout({ children, params }: P & { children: R
   if (store.status !== 'ACTIVE') return <main className="empty"><h1>{store.name}</h1><p>Дэлгүүр түр хаалттай байна.</p></main>
 
   const user = await currentUser()
-  const [cart, announcement] = await Promise.all([
+  const now = new Date()
+  const [cart, announcement, deals] = await Promise.all([
     findCart(store.id, await getCookie(`${CART_COOKIE}_${store.id}`), user?.id),
     db.platformSetting.findUnique({ where: { key: 'announcement' } }),
+    // sales ending within a week feed the strip above the header
+    db.product.findMany({ where: { AND: [visible(store.id), { salePrice: { not: null }, saleEndsAt: { gte: new Date(now.getTime() - 86400_000), lte: new Date(now.getTime() + 7 * 86400_000) } }] }, include: cardInclude, orderBy: { saleEndsAt: 'asc' }, take: 12 }),
   ])
+  const live = deals.map((p) => ({ end: saleEndsAtMs(p, now), ...currentPrice(p, null, now) })).filter((d): d is typeof d & { end: number } => d.end !== null && d.price < d.original)
+  const deal = live.length ? { end: Math.min(...live.map((d) => d.end)), pct: Math.max(...live.map((d) => Math.round((1 - d.price / d.original) * 100))) } : null
   const view = cart ? await cartView(store.id, cart.id) : null
   const account = user ? `${b}/account` : `/login?next=${encodeURIComponent(`${b}/account`)}`
 
@@ -45,6 +52,14 @@ export default async function ShopLayout({ children, params }: P & { children: R
   return (
     <div data-theme-root style={{ ['--primary' as string]: brand(store.primaryColor), ['--tint-light' as string]: tintOf(store.secondaryColor) }} className={`shop flex min-h-dvh flex-col pb-16 md:pb-0 ${dark ? 'dark' : ''}`}>
       {announcement?.value && <p className="bg-primary px-4 py-1.5 text-center text-sm text-white">{announcement.value}</p>}
+      {deal && (
+        <Link href={`${b}/discounts`} className="promo group flex flex-wrap items-center justify-center gap-x-3 gap-y-1 px-4 py-2 text-xs font-semibold text-white sm:text-sm">
+          <span className="inline-flex items-center gap-1.5 font-bold text-lime"><Zap size={14} fill="currentColor" />Flash deal</span>
+          <span>{deal.pct}% хүртэл хямдрал · дуусахад</span>
+          <Countdown to={deal.end} className="display rounded-md bg-white/12 px-2 py-0.5 font-bold" />
+          <span className="hidden items-center gap-1 text-lime sm:inline-flex">Үзэх <ArrowRight size={14} className="transition-transform duration-300 group-hover:translate-x-1" /></span>
+        </Link>
+      )}
       <Reveal />
       <Flash text={await getCookie(FLASH_COOKIE)} />
       <header className="sticky top-0 z-30 border-b border-line/70 bg-[var(--shop-glass)] backdrop-blur-xl">

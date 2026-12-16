@@ -15,6 +15,8 @@ const ICONS: [RegExp, typeof Tag][] = [
   [/goo-say|гоо сайхан/i, Sparkles], [/ger-ahui|гэр ахуй/i, Home], [/huuhd|хүүхд/i, Baby],
 ]
 
+export const categoryIcon = (c: { slug: string; name: string }) => ICONS.find(([re]) => re.test(`${c.slug} ${c.name}`))?.[1] ?? Tag
+
 /** Left column of the storefront: category card and the tall promo underneath. */
 export async function StoreSidebar({ slug, storeId, active }: { slug: string; storeId: string; active?: string }) {
   const b = base(slug)
@@ -38,7 +40,7 @@ export async function StoreSidebar({ slug, storeId, active }: { slug: string; st
       <nav aria-label="Ангилал" className="panel rise overflow-hidden pb-2">
         <p className="border-b border-line px-4 py-3 text-[11px] font-bold tracking-[0.16em] text-muted uppercase">Ангилал</p>
         {categories.map((c) => {
-          const Icon = ICONS.find(([re]) => re.test(`${c.slug} ${c.name}`))?.[1] ?? Tag
+          const Icon = categoryIcon(c)
           return (
             <Link key={c.id} href={`${b}/category/${c.slug}`} aria-current={active === c.slug ? 'page' : undefined} className="side-link">
               <Icon size={18} strokeWidth={1.7} className="shrink-0" /><span className="min-w-0 flex-1 truncate">{c.name}</span><ChevronRight size={14} className="shrink-0 opacity-30" />

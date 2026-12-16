@@ -159,10 +159,25 @@
   /* slow drift on the hero glows; the reduced-motion rule below stops it */
   .glow, .glow-up, .glow-soft { background-size: 120% 120%; animation: drift 14s ease-in-out infinite alternate; }
   .enter { animation: enter .22s ease-out; }
+  /* segmented switch (featured / best / sale) */
+  .seg { display: inline-flex; flex-wrap: wrap; gap: .25rem; padding: .3rem; border-radius: 99px; background: var(--surface); box-shadow: 0 0 0 1px var(--line); }
+  .seg-btn { min-height: 2.5rem; padding: 0 1.05rem; border-radius: 99px; font-size: .84rem; font-weight: 700; color: var(--muted); cursor: pointer; transition: background-color .3s var(--ease), color .3s var(--ease), transform .3s var(--spring); }
+  .seg-btn:hover { color: var(--text); }
+  .seg-btn:active { transform: scale(.96); }
+  .seg-btn[aria-selected=true] { background: var(--ink); color: #fff; }
+  .dark .seg-btn[aria-selected=true] { background: var(--lime); color: var(--ink); }
+  /* horizontal rails scroll by touch or wheel, without a bar */
+  .rail { scrollbar-width: none; overscroll-behavior-x: contain; }
+  .rail::-webkit-scrollbar { display: none; }
+  /* "live" dot next to fresh data */
+  .live { position: relative; width: .5rem; height: .5rem; border-radius: 99px; background: var(--ok); }
+  .live::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: inherit; animation: ping 1.8s var(--ease) infinite; }
+  .promo { background: radial-gradient(50% 220% at 50% 0%, color-mix(in srgb, var(--primary) 75%, transparent) 0%, transparent 70%), var(--ink); }
   .drawer { animation: slide .45s var(--ease); }
 }
 
 @keyframes pulse { 50% { opacity: .45; } }
+@keyframes ping { 75%, 100% { transform: scale(2.6); opacity: 0; } }
 @keyframes shimmer { to { background-position: -200% 0; } }
 @keyframes drift { to { background-position: 100% 100%; } }
 @keyframes enter { from { opacity: 0; transform: translateY(10px); } }
