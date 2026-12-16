@@ -14,6 +14,7 @@ import { createCart, cartView, setItem, mergeCarts } from '@/modules/cart/servic
 import { placeOrder, setOrderStatus, setFulfillment, type CheckoutInput } from '@/modules/orders/service'
 import { recordPayment, reviewPayment, submitReceipt } from '@/modules/payments/service'
 import { checkInvoice } from '@/modules/payments/qpay'
+import { expireUnpaid } from '@/modules/orders/expiry'
 import { saveImage } from '@/modules/media/service'
 import { report } from '@/modules/analytics/service'
 
@@ -271,6 +272,67 @@ describe('payments', () => {
     } finally {
       globalThis.fetch = real
     }
+  })
+})
+
+describe('QPay payment window', () => {
+  const qpayOn = async () => {
+    const { encrypt } = await import('@/lib/crypto')
+    await db.paymentProvider.update({
+      where: { storeId_key: { storeId: A.id, key: 'QPAY' } },
+      data: { enabled: true, secret: encrypt(JSON.stringify({ username: 'u', password: 'p', invoiceCode: 'c', baseUrl: 'http://qpay.test' })) },
+    })
+  }
+  const place = async (variantId: string, cartId: string) =>
+    placeOrder(A.id, { ...buyer, paymentMethod: 'QPAY' }, [{ variantId, quantity: 2 }], { idempotencyKey: key(), actor, cartId })
+
+  it('keeps the cart until paid, then confirms the order and empties the cart', async () => {
+    await qpayOn()
+    const item = await product(A.id, 5)
+    const { cart } = await createCart(A.id)
+    await setItem(A.id, cart.id, item.variantId, 3)
+    const o = await place(item.variantId, cart.id)
+    expect(o.payDeadline!.getTime()).toBeGreaterThan(Date.now())
+    expect((await db.cartItem.findFirstOrThrow({ where: { cartId: cart.id } })).quantity).toBe(3) // still there
+    await recordPayment(A.id, o.id, actor, { type: 'PAYMENT', method: 'QPAY', amount: o.total })
+    expect(await db.order.findUniqueOrThrow({ where: { id: o.id } })).toMatchObject({ status: 'CONFIRMED', paymentStatus: 'PAID', payDeadline: null, cartId: null })
+    expect((await db.cartItem.findFirstOrThrow({ where: { cartId: cart.id } })).quantity).toBe(1) // the extra one stays
+  })
+
+  it('cancels an unpaid order when time runs out and puts the goods back in the cart', async () => {
+    await qpayOn()
+    const item = await product(A.id, 5)
+    const { cart } = await createCart(A.id)
+    await setItem(A.id, cart.id, item.variantId, 2)
+    const o = await place(item.variantId, cart.id)
+    expect((await stockOf(item.variantId)).reserved).toBe(2)
+    await db.cartItem.deleteMany({ where: { cartId: cart.id } }) // shopper emptied the cart meanwhile
+    expect(await expireUnpaid({ id: o.id })).toBe(0) // not due yet
+    await db.order.update({ where: { id: o.id }, data: { payDeadline: new Date(Date.now() - 1000) } })
+    expect(await expireUnpaid({ id: o.id })).toBe(1)
+    expect((await db.order.findUniqueOrThrow({ where: { id: o.id } })).status).toBe('CANCELLED')
+    expect((await stockOf(item.variantId)).reserved).toBe(0)
+    expect((await db.cartItem.findFirstOrThrow({ where: { cartId: cart.id } })).quantity).toBe(2)
+    expect(await expireUnpaid({ id: o.id })).toBe(0) // once only
+  })
+
+  it('a payment found at the deadline wins over the cancellation', async () => {
+    await qpayOn()
+    const item = await product(A.id, 5)
+    const { cart } = await createCart(A.id)
+    await setItem(A.id, cart.id, item.variantId, 2)
+    const o = await place(item.variantId, cart.id)
+    await db.providerInvoice.create({ data: { storeId: A.id, orderId: o.id, provider: 'QPAY', externalId: 'ext-late', amount: o.total, callback: 'cb-late', expiresAt: o.payDeadline! } })
+    await db.order.update({ where: { id: o.id }, data: { payDeadline: new Date(Date.now() - 1000) } })
+    const real = globalThis.fetch
+    globalThis.fetch = (async (url: string) => Response.json(url.endsWith('/auth/token') ? { access_token: 't' } : { rows: [{ payment_id: 'late-1', payment_status: 'PAID', payment_amount: String(o.total) }] })) as typeof fetch
+    try {
+      expect(await expireUnpaid({ id: o.id })).toBe(0)
+    } finally {
+      globalThis.fetch = real
+    }
+    expect(await db.order.findUniqueOrThrow({ where: { id: o.id } })).toMatchObject({ status: 'CONFIRMED', paymentStatus: 'PAID' })
+    expect(await db.cartItem.count({ where: { cartId: cart.id } })).toBe(0)
   })
 })
 

@@ -5,6 +5,7 @@ import { createPortal, useFormStatus } from 'react-dom'
 import { usePathname, useRouter } from 'next/navigation'
 import { ArrowRight, CheckCircle2, ChevronDown, Heart, LogOut, Moon, Package, Search, ShoppingBag, Sun, UserRound, X } from 'lucide-react'
 import { logoutAction } from '@/app/auth-actions'
+import { pollPayment } from '@/app/s/[store]/actions'
 import { money } from '@/lib/format'
 import { mediaUrl } from '@/lib/media-url'
 
@@ -28,6 +29,25 @@ export function Countdown({ to, className = '' }: { to: number; className?: stri
       {d > 0 && <>{d}<small className="mx-0.5 opacity-70">өдөр</small> </>}{parts.join(':')}
     </span>
   )
+}
+
+/** Keeps a waiting QPay order page current: polls while visible and reloads once it is paid or time is up. */
+export function PayWatch({ slug, token, until }: { slug: string; token: string; until: number }) {
+  const router = useRouter()
+  useEffect(() => {
+    let stop = false
+    const tick = async () => {
+      if (stop || document.hidden) return
+      const { done } = await pollPayment(slug, token).catch(() => ({ done: false }))
+      if (!stop && (done || Date.now() > until + 5000)) { stop = true; router.refresh() }
+    }
+    const t = setInterval(tick, 4000)
+    // back from the bank app: look straight away
+    const back = () => { if (!document.hidden) void tick() }
+    document.addEventListener('visibilitychange', back)
+    return () => { stop = true; clearInterval(t); document.removeEventListener('visibilitychange', back) }
+  }, [slug, token, until, router])
+  return null
 }
 
 export function SearchBox({ slug, base }: { slug: string; base: string }) {

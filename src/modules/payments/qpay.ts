@@ -5,6 +5,7 @@ import { db, transaction } from '@/lib/db'
 import { env } from '@/lib/env'
 import { AppError, notFound } from '@/lib/errors'
 import { decrypt, randomToken } from '@/lib/crypto'
+import { notifyStore } from '@/modules/notifications/service'
 import { recordPayment } from './service'
 
 export type QPayCreds = { username: string; password: string; invoiceCode: string; baseUrl: string }
@@ -77,6 +78,7 @@ export async function createInvoice(storeId: string, orderId: string) {
   if (!o) throw notFound('Захиалга')
   const due = o.total - o.paid
   if (due <= 0 || ['CANCELLED', 'RETURNED'].includes(o.status)) throw new AppError('Төлөх дүн алга.')
+  if (o.payDeadline && o.payDeadline < new Date()) throw new AppError('Төлбөр төлөх хугацаа дууссан байна.')
   const open = await db.providerInvoice.findFirst({ where: { orderId, status: 'OPEN', amount: due, expiresAt: { gt: new Date() } } })
   if (open) return open
   const c = await qpayCreds(storeId)
@@ -92,7 +94,8 @@ export async function createInvoice(storeId: string, orderId: string) {
       storeId, orderId, provider: 'QPAY', externalId: r.invoice_id, amount: due, callback,
       qrImage: r.qr_image,
       links: JSON.stringify([...(r.qPay_shortUrl ? [{ name: 'qPay', link: r.qPay_shortUrl }] : []), ...(r.urls ?? []).map((u) => ({ name: u.name, link: u.link }))]),
-      expiresAt: new Date(Date.now() + 3600_000),
+      // the invoice lives exactly as long as the order waits for it
+      expiresAt: o.payDeadline ?? new Date(Date.now() + 3600_000),
     },
   })
 }
@@ -109,8 +112,10 @@ export async function checkInvoice(invoiceId: string) {
     const r = await call<Check>(c, '/payment/check', { object_type: 'INVOICE', object_id: inv.externalId, offset: { page_number: 1, page_limit: 100 } })
     const paid = (r.rows ?? []).filter((x) => x.payment_status === 'PAID' && (x.payment_currency ?? 'MNT') === 'MNT')
     let settled = 0
+    let late: string[] = []
     await transaction(async (tx) => {
       settled = 0
+      late = []
       const actor = { name: 'QPay' }
       for (const row of paid) {
         const amount = Math.floor(Number(row.payment_amount))
@@ -121,17 +126,31 @@ export async function checkInvoice(invoiceId: string) {
         settled += amount
         if (seen) continue
         const apply = Math.min(amount, order.total - order.paid)
-        if (apply > 0 && !['CANCELLED', 'RETURNED'].includes(order.status)) {
+        if (['CANCELLED', 'RETURNED'].includes(order.status)) {
+          // money that arrived after the order was closed: kept on record once, for staff to refund
+          await tx.payment.create({ data: { storeId: inv.storeId, orderId: order.id, method: 'QPAY', amount, status: 'REJECTED', reference: row.payment_id, idempotencyKey: key, note: 'Цуцлагдсан захиалгад төлбөр орсон, буцаан олгоно уу.' } })
+          late.push(order.number)
+        } else if (apply > 0) {
           await recordPayment(inv.storeId, inv.orderId, actor, { type: 'PAYMENT', method: 'QPAY', amount: apply, reference: row.payment_id, idempotencyKey: key }, tx)
         }
       }
       if (settled >= inv.amount) await tx.providerInvoice.update({ where: { id: inv.id }, data: { status: 'PAID', lastError: null } })
     })
+    for (const number of late) await notifyStore(inv.storeId, 'payment.late', `${number}: цуцлагдсан захиалгад QPay төлбөр орлоо`, `/admin/orders/${inv.orderId}`)
     return settled >= inv.amount
   } catch (e) {
     await db.providerInvoice.update({ where: { id: inv.id }, data: { lastError: (e as Error).message.slice(0, 500) } })
     throw e
   }
+}
+
+/** Closes an unpaid invoice at QPay (best effort) so it can no longer be paid. */
+export async function cancelInvoice(invoiceId: string) {
+  const inv = await db.providerInvoice.findUnique({ where: { id: invoiceId } })
+  if (!inv || inv.status !== 'OPEN') return
+  const c = await qpayCreds(inv.storeId, true)
+  if (c) await call(c, `/invoice/${inv.externalId}`, undefined, 'DELETE').catch(() => {})
+  await db.providerInvoice.update({ where: { id: inv.id }, data: { status: 'EXPIRED' } })
 }
 
 /**

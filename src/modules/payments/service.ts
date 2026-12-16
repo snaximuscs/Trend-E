@@ -13,14 +13,31 @@ export function statusFor(total: number, paid: number, refunded: number) {
 }
 
 /** The order totals are always re-derived from confirmed ledger rows. */
-async function recalc(tx: Tx, order: { id: string; storeId: string; total: number; paymentStatus: string }, actor: Actor, reason?: string | null, failed = false) {
+async function recalc(tx: Tx, order: { id: string; storeId: string; total: number; status: string; paymentStatus: string; cartId?: string | null; payDeadline?: Date | null }, actor: Actor, reason?: string | null, failed = false) {
   const rows = await tx.payment.findMany({ where: { orderId: order.id, status: 'CONFIRMED' } })
   const paid = rows.filter((r) => r.type === 'PAYMENT').reduce((a, r) => a + r.amount, 0)
   const refunded = rows.filter((r) => r.type === 'REFUND').reduce((a, r) => a + r.amount, 0)
   let paymentStatus = statusFor(order.total, paid, refunded)
   if (failed && paymentStatus === 'UNPAID') paymentStatus = 'FAILED'
-  await tx.order.update({ where: { id: order.id }, data: { paid, refunded, paymentStatus } })
+  // an online order paid in full is confirmed at once and stops counting down
+  const confirm = paymentStatus === 'PAID' && order.payDeadline != null && order.status === 'PENDING'
+  await tx.order.update({ where: { id: order.id }, data: { paid, refunded, paymentStatus, ...(paymentStatus === 'PAID' ? { payDeadline: null, cartId: null } : {}), ...(confirm ? { status: 'CONFIRMED' } : {}) } })
   if (paymentStatus !== order.paymentStatus) await history(tx, order, actor, 'payment', P[order.paymentStatus], P[paymentStatus], reason, true)
+  if (confirm) await history(tx, order, actor, 'status', order.status, 'CONFIRMED', null, true)
+  if (paymentStatus === 'PAID' && order.cartId) await settleCart(tx, order.id, order.cartId)
+}
+
+/** The bought goods leave the cart only once they are paid for; anything added since stays. */
+async function settleCart(tx: Tx, orderId: string, cartId: string) {
+  const bought = new Map<string, number>()
+  for (const i of await tx.orderItem.findMany({ where: { orderId } })) bought.set(i.variantId, (bought.get(i.variantId) ?? 0) + i.quantity)
+  for (const [variantId, qty] of bought) {
+    const line = await tx.cartItem.findUnique({ where: { cartId_variantId: { cartId, variantId } } })
+    if (!line || line.saved) continue
+    if (line.quantity <= qty) await tx.cartItem.delete({ where: { id: line.id } })
+    else await tx.cartItem.update({ where: { id: line.id }, data: { quantity: line.quantity - qty } })
+  }
+  await tx.cart.updateMany({ where: { id: cartId }, data: { coupon: null } })
 }
 
 export async function recordPayment(

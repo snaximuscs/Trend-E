@@ -4,6 +4,7 @@ import { assertEnv, env } from '@/lib/env'
 import { redis } from '@/lib/redis'
 import { deliver, QUEUE } from '@/modules/notifications/service'
 import { expireReservations } from '@/modules/orders/service'
+import { expireUnpaid } from '@/modules/orders/expiry'
 import { reconcile } from '@/modules/payments/qpay'
 
 assertEnv()
@@ -21,6 +22,7 @@ async function sweep() {
     // picks up jobs that never reached the queue (Redis down) and retries them
     const stale = await db.outboxJob.findMany({ where: { status: 'PENDING', createdAt: { lt: new Date(Date.now() - 60_000) }, attempts: { lt: 5 } }, take: 25 })
     for (const j of stale) await deliver(j.id).catch(() => {})
+    await expireUnpaid()
     await expireReservations(env.reservationHours)
     await reconcile()
     await db.session.deleteMany({ where: { expiresAt: { lt: new Date() } } })

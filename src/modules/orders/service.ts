@@ -32,6 +32,8 @@ export const checkoutSchema = z.object({
   coupon: opt(40),
 })
 export type CheckoutInput = z.input<typeof checkoutSchema>
+/** Minutes a QPay order waits for its payment before it is cancelled. */
+export const PAY_MINUTES = 30
 export type Line = { variantId: string; quantity: number }
 
 export async function history(tx: Tx, o: { id: string; storeId: string }, actor: Actor, field: string, oldValue: unknown, newValue: unknown, reason?: string | null, isPublic = false) {
@@ -69,6 +71,8 @@ export async function placeOrder(
   assertAddress(d)
 
   const store = await db.store.findUniqueOrThrow({ where: { id: storeId } })
+  // paid online: the cart is kept until the money arrives, so an unpaid order costs the shopper nothing
+  const online = d.paymentMethod === 'QPAY' && !opts.manual
   if (store.status !== 'ACTIVE') throw new AppError('Дэлгүүр түр хаалттай байна.', 403)
   if (!opts.manual) {
     const provider = await db.paymentProvider.findUnique({ where: { storeId_key: { storeId, key: d.paymentMethod } } })
@@ -140,6 +144,7 @@ export async function placeOrder(
           ...fields, storeId, number, trackingToken: randomToken(), idempotencyKey: opts.idempotencyKey,
           customerId: customer.id, userId: opts.userId, source: opts.source ?? 'WEBSITE',
           subtotal, discount, deliveryFee: fee, total: subtotal + fee - discount, couponCode: coupon?.coupon.code,
+          ...(online ? { payDeadline: new Date(Date.now() + PAY_MINUTES * 60_000), cartId: opts.cartId ?? null } : {}),
           items: { create: items },
         },
       })
@@ -154,7 +159,7 @@ export async function placeOrder(
         await tx.couponRedemption.create({ data: { storeId, couponId: coupon.coupon.id, customerId: customer.id, orderId: created.id, amount: discount } })
       }
       await history(tx, created, opts.actor, 'created', null, number, null, true)
-      if (opts.cartId) await tx.cartItem.deleteMany({ where: { cartId: opts.cartId, saved: false, cart: { storeId } } })
+      if (opts.cartId && !online) await tx.cartItem.deleteMany({ where: { cartId: opts.cartId, saved: false, cart: { storeId } } })
       return created
     })
     await notifyStore(storeId, 'order.new', `Шинэ захиалга ${order.number}`, `/admin/orders/${order.id}`)

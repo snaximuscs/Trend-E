@@ -529,6 +529,9 @@ model Order {
   assigneeId String?
   courierId  String?
   stockState String   @default("RESERVED") // RESERVED | SHIPPED | RELEASED | RETURNED
+  // online payment (QPay) must land before payDeadline or the order is cancelled; the goods stay in cartId meanwhile
+  payDeadline DateTime?
+  cartId      String?
   version    Int      @default(0)
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
@@ -545,6 +548,7 @@ model Order {
   @@index([storeId, paymentStatus])
   @@index([storeId, phone])
   @@index([storeId, courierId])
+  @@index([status, payDeadline])
 }
 
 // Immutable snapshot of what was ordered.

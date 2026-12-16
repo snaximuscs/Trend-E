@@ -6,6 +6,12 @@ import { fulfillmentMethod, fulfillmentStatus, orderStatus, paymentMethod, payme
 import { qpayCreds } from '@/modules/payments/qpay'
 import { ActionForm, Submit } from '@/components/forms'
 import { Badge } from '@/components/ui'
+import { Countdown, PayWatch } from '@/components/shop-client'
+import { expireUnpaid } from '@/modules/orders/expiry'
+import { PAY_MINUTES } from '@/modules/orders/service'
+import Link from 'next/link'
+import { base } from '@/lib/web'
+import { CheckCircle2, Clock, XCircle } from 'lucide-react'
 import { qpayCheck, qpayStart, uploadReceipt } from '../../actions'
 
 export const metadata = { title: 'Миний захиалга', robots: { index: false, follow: false }, referrer: 'no-referrer' }
@@ -16,11 +22,14 @@ const label = (field: string, v: string | null) =>
 export default async function TrackOrder({ params, searchParams }: { params: Promise<{ store: string; token: string }>; searchParams: Promise<{ new?: string }> }) {
   const { store: slug, token } = await params
   const store = await getStore(slug)
-  const o = await db.order.findUnique({
+  const load = () => db.order.findUnique({
     where: { trackingToken: token },
     include: { items: true, payments: { orderBy: { createdAt: 'asc' } }, history: { where: { public: true }, orderBy: { createdAt: 'asc' } } },
   })
+  let o = await load()
   if (!o || o.storeId !== store.id) notFound()
+  // time ran out while nobody was looking: close it now rather than wait for the worker
+  if (o.status === 'PENDING' && o.paid === 0 && o.payDeadline && o.payDeadline < new Date() && (await expireUnpaid({ id: o.id }))) o = (await load())!
   const due = ['CANCELLED', 'RETURNED'].includes(o.status) ? 0 : o.total - o.paid
   const [banks, invoice, qpay, pickup] = await Promise.all([
     due > 0 && o.paymentMethod === 'BANK' ? db.bankAccount.findMany({ where: { storeId: store.id, active: true } }) : [],
@@ -29,10 +38,49 @@ export default async function TrackOrder({ params, searchParams }: { params: Pro
     o.pickupLocationId ? db.pickupLocation.findFirst({ where: { id: o.pickupLocationId, storeId: store.id } }) : null,
   ])
   const links: { name: string; link: string }[] = invoice?.links ? JSON.parse(invoice.links) : []
+  const fresh = Boolean((await searchParams).new)
+  const b = base(slug)
+  // QPay orders: waiting (counting down), paid, or cancelled because the time ran out
+  const waiting = o.paymentMethod === 'QPAY' && o.status === 'PENDING' && due > 0 && o.payDeadline ? o.payDeadline.getTime() : null
+  const lapsed = o.paymentMethod === 'QPAY' && o.status === 'CANCELLED' && o.paid === 0 && o.payDeadline != null
+  const paidOnline = o.paymentMethod === 'QPAY' && o.paid >= o.total && !['CANCELLED', 'RETURNED'].includes(o.status)
+
+  const qpayCard = due > 0 && o.paymentMethod === 'QPAY' && !lapsed && (
+    <div className="card grid justify-items-center gap-3 text-center">
+      <h2>QPay төлбөр</h2>
+      {!qpay ? <p className="text-muted">QPay одоогоор идэвхгүй байна. Дэлгүүртэй холбогдоно уу.</p> : invoice ? <>
+        <p className="text-sm text-muted">Банкны аппаараа QR кодыг уншуулах эсвэл банкаа сонгоно уу.</p>
+        {invoice.qrImage && <img src={`data:image/png;base64,${invoice.qrImage}`} alt="QPay QR код" className="size-56" />}
+        <div className="flex flex-wrap justify-center gap-2">{links.filter((l) => !/^\s*(javascript|data):/i.test(l.link)).map((l) => <a key={l.name} className="btn btn-sm" href={l.link}>{l.name}</a>)}</div>
+        <ActionForm action={qpayCheck.bind(null, slug, token)}><Submit>Төлбөр шалгах</Submit></ActionForm>
+        {waiting && <p className="text-xs text-muted">Төлбөр ормогц энэ хуудас өөрөө шинэчлэгдэнэ.</p>}
+      </> : <ActionForm action={qpayStart.bind(null, slug, token)}><Submit>QR код үүсгэх</Submit></ActionForm>}
+    </div>
+  )
 
   return (
     <div className="wrap grid max-w-3xl gap-4 py-8">
-      {(await searchParams).new && <div className="card !border-ok"><h1 className="text-ok">Захиалга амжилттай!</h1><p className="mt-1 text-sm">Энэ хуудасны холбоосыг хадгалаарай. Үүгээр захиалгаа хянана.</p></div>}
+      {waiting ? <>
+        <PayWatch slug={slug} token={token} until={waiting} />
+        <div className="card grid gap-2 !border-warn" role="status">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h1 className="flex items-center gap-2 text-warn"><Clock size={24} />Төлбөр хүлээгдэж байна</h1>
+            <Countdown to={waiting} className="display rounded-lg bg-warn/15 px-3 py-1 text-xl font-bold text-warn" />
+          </div>
+          <p className="text-sm">Захиалга {PAY_MINUTES} минутын дотор төлөгдвөл баталгаажна. Хугацаа дуусвал захиалга цуцлагдах ч бараанууд сагсанд тань хэвээр үлдэнэ.</p>
+        </div>
+        {qpayCard}
+      </> : lapsed ? (
+        <div className="card grid gap-2 !border-bad">
+          <h1 className="flex items-center gap-2 text-bad"><XCircle size={24} />Захиалга цуцлагдлаа</h1>
+          <p className="text-sm">Төлбөр хугацаандаа төлөгдөөгүй тул захиалга цуцлагдсан. Бараанууд сагсанд тань байгаа, дахин захиалж болно.</p>
+          <Link href={`${b}/cart`} className="btn btn-primary w-fit">Сагс руу очих</Link>
+        </div>
+      ) : paidOnline ? (
+        <div className="card !border-ok"><h1 className="flex items-center gap-2 text-ok"><CheckCircle2 size={24} />Захиалга амжилттай!</h1><p className="mt-1 text-sm">Төлбөр баталгаажлаа. Энэ хуудасны холбоосыг хадгалаарай. Үүгээр захиалгаа хянана.</p></div>
+      ) : fresh && !['CANCELLED', 'RETURNED'].includes(o.status) && (
+        <div className="card !border-ok"><h1 className="flex items-center gap-2 text-ok"><CheckCircle2 size={24} />Захиалга хүлээн авлаа</h1><p className="mt-1 text-sm">{o.paymentMethod === 'BANK' && due > 0 ? 'Доорх дансанд төлбөрөө шилжүүлж баримтаа илгээнэ үү. Төлбөр шалгагдсаны дараа захиалга баталгаажна.' : 'Энэ хуудасны холбоосыг хадгалаарай. Үүгээр захиалгаа хянана.'}</p></div>
+      )}
       <div className="card">
         <div className="flex flex-wrap items-center justify-between gap-2"><h2>{o.number}</h2><span className="text-sm text-muted">{dateTime(o.createdAt)}</span></div>
         <div className="mt-2 flex flex-wrap gap-2"><Badge kind="order" value={o.status} /><Badge kind="payment" value={o.paymentStatus} /><Badge kind="fulfillment" value={o.fulfillmentStatus} /></div>
@@ -71,16 +119,7 @@ export default async function TrackOrder({ params, searchParams }: { params: Pro
         </div>
       )}
 
-      {due > 0 && o.paymentMethod === 'QPAY' && (
-        <div className="card grid justify-items-center gap-3 text-center">
-          <h2>QPay төлбөр</h2>
-          {!qpay ? <p className="text-muted">QPay одоогоор идэвхгүй байна. Дэлгүүртэй холбогдоно уу.</p> : invoice ? <>
-            {invoice.qrImage && <img src={`data:image/png;base64,${invoice.qrImage}`} alt="QPay QR код" className="size-56" />}
-            <div className="flex flex-wrap justify-center gap-2">{links.filter((l) => !/^\s*(javascript|data):/i.test(l.link)).map((l) => <a key={l.name} className="btn btn-sm" href={l.link}>{l.name}</a>)}</div>
-            <ActionForm action={qpayCheck.bind(null, slug, token)}><Submit>Төлбөр шалгах</Submit></ActionForm>
-          </> : <ActionForm action={qpayStart.bind(null, slug, token)}><Submit>QR код үүсгэх</Submit></ActionForm>}
-        </div>
-      )}
+      {!waiting && qpayCard}
 
       {o.payments.length > 0 && (
         <div className="card text-sm"><h2 className="mb-1">Төлбөрийн түүх</h2>

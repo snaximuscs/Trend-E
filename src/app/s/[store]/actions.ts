@@ -8,6 +8,7 @@ import { phoneMn } from '@/lib/format'
 import { act, actorOf, base, CART_COOKIE, currentUser, fields, getCookie, getStore, int, meta, setCookie, str, verifiedPhone, type ActionState } from '@/lib/web'
 import { createCart, findCart, saveForLater, setItem } from '@/modules/cart/service'
 import { placeOrder, type CheckoutInput } from '@/modules/orders/service'
+import { expireOrder, expireUnpaid } from '@/modules/orders/expiry'
 import { submitReceipt } from '@/modules/payments/service'
 import { checkInvoice, createInvoice } from '@/modules/payments/qpay'
 import { saveImage } from '@/modules/media/service'
@@ -73,10 +74,19 @@ export async function checkout(slug: string, key: string, _: ActionState, fd: Fo
     if (!phone) throw new AppError('Захиалга хийхийн өмнө утасны дугаараа баталгаажуулна уу.')
     fd.set('phone', phone)
     const items = await db.cartItem.findMany({ where: { cartId: cart.id, saved: false } })
+    // ordering again from the same cart replaces an order that is still waiting for its payment
+    // (a repeated submit of the same form keeps its order: placeOrder returns it by idempotency key)
+    if (!(await db.order.findUnique({ where: { storeId_idempotencyKey: { storeId: store.id, idempotencyKey: key } } }))) {
+      const waiting = await db.order.findMany({ where: { storeId: store.id, cartId: cart.id, status: 'PENDING', paid: 0 }, select: { id: true } })
+      for (const w of waiting) await expireOrder(w.id, 'Шинэ захиалгаар солигдсон')
+    }
     const order = await placeOrder(store.id, { ...(fields(fd) as unknown as CheckoutInput), coupon: cart.coupon ?? undefined },
       items.map((i) => ({ variantId: i.variantId, quantity: i.quantity })),
       { idempotencyKey: key, actor: user ? await actorOf(user) : { name: 'Харилцагч' }, userId: user?.id, cartId: cart.id })
-    await db.cart.update({ where: { id: cart.id }, data: { coupon: null } })
+    // a QPay order keeps the cart (and its coupon) until it is paid
+    if (!order.payDeadline) await db.cart.update({ where: { id: cart.id }, data: { coupon: null } })
+    // the QR code is ready when the order page opens; if QPay is slow the page offers a button instead
+    else await createInvoice(store.id, order.id).catch(() => {})
     if (fd.get('saveAddress') && order.fulfillmentMethod !== 'PICKUP' && order.city) {
       const data = { city: order.city, district: order.district ?? '', khoroo: order.khoroo ?? '', street: order.street ?? '', door: order.door, detail: order.address }
       if (!(await db.customerAddress.findFirst({ where: { customerId: order.customerId, ...data } }))) {
@@ -131,6 +141,25 @@ export async function qpayCheck(slug: string, token: string) {
     revalidatePath('/', 'layout')
     return paid ? 'Төлбөр баталгаажлаа.' : 'Төлбөр хараахан ороогүй байна.'
   })
+}
+
+/** Polled by the order page while a QPay order waits: asks QPay at most every 15 s and closes the order when time is up. */
+export async function pollPayment(slug: string, token: string): Promise<{ done: boolean }> {
+  try {
+    const { order } = await byToken(slug, token)
+    await rateLimit(`qpaypoll:${order.id}`, 400, 1800)
+    if (order.status === 'PENDING' && order.payDeadline && order.paid < order.total) {
+      if (order.payDeadline < new Date()) await expireUnpaid({ id: order.id })
+      else {
+        const inv = await db.providerInvoice.findFirst({ where: { orderId: order.id, status: 'OPEN' }, orderBy: { createdAt: 'desc' } })
+        if (inv && (await rateLimit(`qpaypollcheck:${order.id}`, 1, 15).then(() => true, () => false))) await checkInvoice(inv.id).catch(() => false)
+      }
+    }
+    const now = await db.order.findUniqueOrThrow({ where: { id: order.id } })
+    return { done: now.status !== 'PENDING' || now.paid >= now.total || !now.payDeadline }
+  } catch {
+    return { done: false }
+  }
 }
 
 export async function findOrder(slug: string, _: ActionState, fd: FormData): Promise<ActionState> {
