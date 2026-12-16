@@ -48,6 +48,41 @@ describe('verify.mn phone verification', () => {
     await expect(startPhoneVerification(phone, other.id)).rejects.toThrow(/өөр бүртгэлд/)
   })
 
+  it('follows the verify.mn rules: new text on 409/5xx, stored number on VERIFIED, one use', async () => {
+    vi.stubEnv('VERIFY_API_KEY', 'vrf_test_key')
+    const phone = phone8()
+    const posted: string[] = []
+    let status = 'PENDING'
+    const answers = [409, 503, 201]
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method === 'POST') {
+        const body = JSON.parse(String(init.body)) as { phone: string; text: string }
+        posted.push(body.text)
+        const code = answers.shift()!
+        if (code !== 201) return new Response(JSON.stringify({ statusCode: code, message: 'x', code: 'x' }), { status: code })
+        return new Response(JSON.stringify({ sessionId: `s_${uniq()}`, phone: body.phone, shortcode: '144773', text: body.text, smsUri: `sms:144773?body=${body.text}`, displayInstruction: 'Илгээнэ үү', expiresAt: new Date(Date.now() + 300_000).toISOString() }), { status: 201 })
+      }
+      if (String(url).endsWith('/phone')) throw new Error('the stored number is used; /phone is not needed')
+      return new Response(JSON.stringify({ sessionStatus: status }), { status: 200 })
+    }))
+    try {
+      const s = await startPhoneVerification(phone, null)
+      // three attempts, each with its own random text
+      expect(posted).toHaveLength(3)
+      expect(new Set(posted).size).toBe(3)
+      expect(s.text).toBe(posted[2])
+      expect(s.qr).toContain('<svg')
+      expect((await checkPhoneVerification(s.sessionId, null)).status).toBe('PENDING')
+      status = 'VERIFIED'
+      expect(await checkPhoneVerification(s.sessionId, null)).toEqual({ status: 'VERIFIED', phone })
+      await expect(checkPhoneVerification(s.sessionId, null)).rejects.toThrow(/ашиглагдсан/)
+      // a session this server never created is refused
+      await expect(checkPhoneVerification('s_not_ours', null)).rejects.toThrow(/олдсонгүй/)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('rejects malformed numbers', async () => {
     vi.stubEnv('VERIFY_DEV_MODE', 'true')
     await expect(startPhoneVerification('12', null)).rejects.toThrow(/буруу/)

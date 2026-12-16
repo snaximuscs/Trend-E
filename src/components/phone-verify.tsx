@@ -1,33 +1,82 @@
 'use client'
-import { useEffect, useRef, useState, useTransition } from 'react'
+import { useCallback, useEffect, useRef, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
-import { CheckCircle2, Loader2, MessageSquareText, RotateCcw, Smartphone } from 'lucide-react'
+import { Check, CheckCircle2, Copy, Loader2, MessageSquareText, RefreshCw, RotateCcw, Smartphone, Timer } from 'lucide-react'
 import { checkVerify, startVerify } from '@/app/phone-actions'
 import type { VerifyStart } from '@/modules/auth/phone'
 
-/** Step 1: the number. Step 2: the customer texts the code from that phone; the page polls every 3 s. */
+// what the mobile operator charges the shopper for the one SMS (verify.mn Verify service)
+const FEE = '150 ₮'
+
+/** A precise pointer that can hover: a computer, where a QR replaces the "open messages" button. */
+function useDesktop() {
+  const [desktop, setDesktop] = useState<boolean | null>(null)
+  useEffect(() => {
+    const mq = matchMedia('(hover: hover) and (pointer: fine)')
+    const on = () => setDesktop(mq.matches)
+    on()
+    mq.addEventListener('change', on)
+    return () => mq.removeEventListener('change', on)
+  }, [])
+  return desktop
+}
+
+function CopyButton({ value, label }: { value: string; label: string }) {
+  const [done, setDone] = useState(false)
+  return (
+    <button type="button" aria-label={done ? `${label} хуулсан` : `${label} хуулах`} className="btn grid size-11 shrink-0 place-items-center !rounded-full !p-0"
+      onClick={async () => { await navigator.clipboard?.writeText(value).catch(() => null); setDone(true); setTimeout(() => setDone(false), 1500) }}>
+      {done ? <Check size={18} className="text-ok" /> : <Copy size={18} />}
+    </button>
+  )
+}
+
+/**
+ * Step 1: the number. Step 2: the shopper texts the shown text from that phone to the shortcode;
+ * the page asks the server every 3 s and moves on by itself once verified. Nothing is typed back.
+ */
 export function PhoneVerify({ next, phone: initial = '' }: { next: string; phone?: string }) {
   const router = useRouter()
+  const desktop = useDesktop()
   const [phone, setPhone] = useState(initial)
   const [s, setS] = useState<VerifyStart | null>(null)
   const [error, setError] = useState('')
   const [done, setDone] = useState(false)
   const [expired, setExpired] = useState(false)
+  const [left, setLeft] = useState(0)
+  const [checking, setChecking] = useState(false)
   const [pending, start] = useTransition()
   const busy = useRef(false)
 
+  // one status question to the server; it alone decides, the browser only passes the sessionId
+  const check = useCallback(async (manual = false) => {
+    if (!s || busy.current) return
+    busy.current = true
+    if (manual) setChecking(true)
+    const r = await checkVerify(s.sessionId).finally(() => { busy.current = false; setChecking(false) })
+    if (!r.ok) { setError(r.error); setS(null); return }
+    if (r.data.status === 'VERIFIED') { setDone(true); setTimeout(() => { router.replace(next); router.refresh() }, 900) }
+    else if (r.data.status === 'EXPIRED') setExpired(true)
+  }, [s, next, router])
+
+  // m:ss until expiresAt; at zero one last check, then polling stops
   useEffect(() => {
     if (!s || done || expired) return
-    const t = setInterval(async () => {
-      if (busy.current) return
-      busy.current = true
-      const r = await checkVerify(s.sessionId).finally(() => { busy.current = false })
-      if (!r.ok) { setError(r.error); setS(null); return }
-      if (r.data.status === 'VERIFIED') { setDone(true); setTimeout(() => { router.replace(next); router.refresh() }, 900) }
-      if (r.data.status === 'EXPIRED' || Date.now() > Date.parse(s.expiresAt)) setExpired(true)
-    }, 3000)
+    const tick = () => {
+      const ms = Date.parse(s.expiresAt) - Date.now()
+      setLeft(Math.max(0, Math.ceil(ms / 1000)))
+      if (ms <= 0) void check().finally(() => setExpired(true))
+    }
+    tick()
+    const t = setInterval(tick, 1000)
     return () => clearInterval(t)
-  }, [s, done, expired, next, router])
+  }, [s, done, expired, check])
+
+  useEffect(() => {
+    if (!s || done || expired) return
+    const t = setInterval(() => void check(), 3000)
+    return () => clearInterval(t)
+  }, [s, done, expired, check])
 
   const begin = (e?: React.FormEvent) => {
     e?.preventDefault()
@@ -57,25 +106,61 @@ export function PhoneVerify({ next, phone: initial = '' }: { next: string; phone
       </label>
       {error && <p role="alert" className="text-sm text-bad">{error}</p>}
       <button className="btn btn-primary !rounded-full" disabled={pending}>{pending ? <><Loader2 size={16} className="animate-spin" />Түр хүлээнэ үү…</> : 'Үргэлжлүүлэх'}</button>
-      <p className="text-xs text-muted">Танд SMS ирэхгүй. Харин та өөрийн утаснаасаа богино код илгээж дугаараа баталгаажуулна. Үйлчилгээний SMS-ийн төлбөрийг оператор тооцно.</p>
+      <p className="text-xs text-muted">Танд код ирэхгүй. Та энэ дугаартай утаснаасаа богино мессеж илгээж баталгаажуулна. Үүрэн оператор мессеж бүрт <b>{FEE}</b> тооцно.</p>
     </form>
   )
 
+  const mmss = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`
+  const rows: [string, string, boolean][] = [['Илгээх дугаар', s.phone, false], ['Хүлээн авагч', s.shortcode, true], ['Мессеж', s.text, true]]
+
   return (
     <div className="grid gap-4">
-      <ol className="grid gap-3 text-sm">
-        <li className="flex gap-3"><b className="num !text-xs grid size-6 shrink-0 place-items-center rounded-full bg-tint">1</b><span><b>{s.phone}</b> дугаартай утаснаасаа</span></li>
-        <li className="flex gap-3"><b className="num !text-xs grid size-6 shrink-0 place-items-center rounded-full bg-tint">2</b><span><b className="display">{s.shortcode}</b> дугаар руу доорх кодыг SMS-ээр илгээнэ үү</span></li>
-      </ol>
-      <div className="glow-soft grain relative overflow-hidden rounded-[1.2rem] p-5 text-center">
-        <p className="relative z-10 text-xs tracking-widest text-white/60 uppercase">SMS-ийн текст</p>
-        <p className="display relative z-10 mt-1 text-5xl font-extrabold tracking-[.25em] text-lime select-all">{s.text}</p>
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-sm font-semibold">Доорх мессежийг илгээнэ үү</p>
+        {!expired && <span role="timer" aria-label={`${mmss} үлдлээ`} className={`display inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-bold tabular-nums ${left <= 60 ? 'bg-bad/15 text-bad' : 'bg-tint text-primary'}`}><Timer size={14} />{mmss}</span>}
       </div>
-      <a href={s.smsUri} className="btn btn-primary !rounded-full md:hidden"><MessageSquareText size={18} />SMS бичих</a>
-      <p className="text-sm text-muted">{s.instruction}</p>
-      {expired
-        ? <button type="button" onClick={() => begin()} className="btn !rounded-full"><RotateCcw size={16} />Хугацаа дууслаа. Дахин эхлүүлэх</button>
-        : <p role="status" className="flex items-center gap-2 text-sm text-muted"><Loader2 size={16} className="animate-spin text-primary" />Таны SMS-ийг хүлээж байна…</p>}
+
+      <table className="w-full overflow-hidden rounded-2xl text-left">
+        <tbody>
+          {rows.map(([label, value, copy]) => (
+            <tr key={label} className="border-b border-line last:border-0">
+              <th scope="row" className="w-24 bg-tint px-3 py-3 align-middle text-xs font-semibold text-muted sm:w-32 sm:px-4">{label}</th>
+              <td className="bg-surface px-3 py-2 sm:px-4">
+                <span className="flex items-center justify-between gap-2">
+                  <span className="display text-2xl font-extrabold tracking-wider whitespace-nowrap select-all sm:text-3xl">{value}</span>
+                  {copy && desktop === false && <CopyButton value={value} label={label} />}
+                </span>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      {s.instruction && <p className="text-sm">{s.instruction}</p>}
+      <ul className="grid gap-1 text-xs text-muted">
+        <li>• 2 SIM-тэй бол <b className="text-ink">{s.phone}</b> дугаартай SIM-ээсээ илгээнэ үү.</li>
+        <li>• Илгээхэд үүрэн оператор <b className="text-ink">{FEE}</b> тооцно.</li>
+      </ul>
+
+      {expired ? (
+        <div className="grid gap-2">
+          <p role="alert" className="text-sm font-semibold text-bad">Хугацаа дууслаа.</p>
+          <button type="button" onClick={() => begin()} disabled={pending} className="btn btn-primary !rounded-full"><RotateCcw size={16} />Шинээр эхлүүлэх</button>
+        </div>
+      ) : <>
+        {desktop === false && <a href={s.smsUri} className="btn btn-primary !min-h-12 !rounded-full"><MessageSquareText size={18} />Мессеж бичих апп нээх</a>}
+        {desktop && s.qr && (
+          <figure className="flex items-center gap-4 rounded-2xl border border-line p-3">
+            <span className="block size-36 shrink-0 overflow-hidden rounded-xl bg-white p-1 [&>svg]:size-full" dangerouslySetInnerHTML={{ __html: s.qr }} />
+            <figcaption className="text-sm text-muted">Утасныхаа камераар уншуулахад мессеж бэлэн болно. <b className="text-ink">Илгээх</b> товчоо л дарна.</figcaption>
+          </figure>
+        )}
+        <div className="flex items-center justify-between gap-3">
+          <p role="status" className="flex items-center gap-2 text-sm text-muted"><Loader2 size={16} className="animate-spin text-primary" />Мессежийг хүлээж байна…</p>
+          <button type="button" onClick={() => void check(true)} disabled={checking} className="btn btn-sm !rounded-full"><RefreshCw size={14} className={checking ? 'animate-spin' : ''} />Шалгах</button>
+        </div>
+      </>}
+
       {error && <p role="alert" className="text-sm text-bad">{error}</p>}
       <button type="button" onClick={() => { setS(null); setError('') }} className="justify-self-start text-sm text-muted underline-offset-4 hover:underline">Өөр дугаар оруулах</button>
     </div>

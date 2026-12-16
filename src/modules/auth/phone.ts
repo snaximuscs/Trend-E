@@ -1,6 +1,7 @@
 // Phone ownership via verify.mn (https://verify.mn/docs/session/): the customer sends a short random text
-// from their own phone to the shortcode, so no OTP is ever sent from here. The API key stays on the server;
-// a session is trusted only after verify.mn returns the verified number for it, and is applied once.
+// from their own phone to the shortcode, so no OTP is ever sent from here. The API key stays on the server.
+// The browser only ever sends back a sessionId: this server checks it created that session, that verify.mn
+// reports it VERIFIED and that it was not used before, then continues with the number it stored itself.
 import { randomInt, timingSafeEqual } from 'node:crypto'
 import { db } from '@/lib/db'
 import { env } from '@/lib/env'
@@ -8,13 +9,14 @@ import { AppError } from '@/lib/errors'
 import { phoneMn } from '@/lib/format'
 import { tokenHash } from '@/lib/crypto'
 import { integrations } from '@/modules/platform/integrations'
+import QRCode from 'qrcode'
 
 const API = 'https://api.verify.mn'
 const CHARS = 'BCDFGHJKLMNPQRSTVWXZ23456789'
 const newText = () => Array.from({ length: 4 }, () => CHARS[randomInt(CHARS.length)]).join('')
 const DEV = 'dev_'
 
-export type VerifyStart = { sessionId: string; phone: string; shortcode: string; text: string; smsUri: string; instruction: string; expiresAt: string }
+export type VerifyStart = { sessionId: string; phone: string; shortcode: string; text: string; smsUri: string; instruction: string; expiresAt: string; qr: string }
 
 /** Without a key, development runs a stand-in that verifies itself after a few seconds; production refuses. */
 async function mode() {
@@ -35,25 +37,29 @@ export async function startPhoneVerification(raw: string, userId: string | null)
   let r: Omit<VerifyStart, 'phone'> | null = null
   if (m === 'dev') {
     const text = newText()
-    r = { sessionId: `${DEV}${text}${Date.now()}`, shortcode: '144773', text, smsUri: `sms:144773?body=${text}`, instruction: `(Туршилт) ${phone} дугаараас 144773 руу "${text}" гэж илгээнэ үү. Хэдэн секундэд өөрөө баталгаажна.`, expiresAt: new Date(Date.now() + 300_000).toISOString() }
+    r = { sessionId: `${DEV}${text}${Date.now()}`, shortcode: '144773', text, smsUri: `sms:144773?body=${text}`, instruction: `(Туршилт) ${phone} дугаараас 144773 руу "${text}" гэж илгээнэ үү. Хэдэн секундэд өөрөө баталгаажна.`, expiresAt: new Date(Date.now() + 300_000).toISOString(), qr: '' }
   } else {
+    // every attempt gets a fresh random text: 409 (same phone and text still active), no answer and 5xx
+    // all mean "try again with a new session"; there is no idempotency key to reuse
     for (let i = 0; i < 3 && !r; i++) {
       const text = newText()
       const res = await fetch(`${API}/sessions`, {
         method: 'POST', signal: AbortSignal.timeout(10_000),
         headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
         body: JSON.stringify({ phone, text }),
-      })
+      }).catch(() => null)
+      if (!res || res.status === 409 || res.status >= 500) continue
       const j = (await res.json().catch(() => ({}))) as Record<string, string>
-      if (res.status === 409) continue
       if (!res.ok || !j.sessionId) {
         console.error(JSON.stringify({ level: 'error', msg: 'verify.mn session failed', status: res.status, code: j.code }))
         throw new AppError('SMS баталгаажуулалт түр ажиллахгүй байна. Дахин оролдоно уу.', 502)
       }
-      r = { sessionId: j.sessionId, shortcode: j.shortcode, text: j.text ?? text, smsUri: j.smsUri, instruction: j.displayInstruction, expiresAt: j.expiresAt }
+      r = { sessionId: j.sessionId, shortcode: j.shortcode ?? '144773', text: j.text ?? text, smsUri: j.smsUri, instruction: j.displayInstruction, expiresAt: j.expiresAt, qr: '' }
     }
-    if (!r) throw new AppError('Дахин оролдоно уу.', 502)
+    if (!r) throw new AppError('SMS баталгаажуулалт түр ажиллахгүй байна. Дахин оролдоно уу.', 502)
   }
+  // desktop shows this QR: scanning it opens the phone's messages app with the number and text filled in
+  r.qr = await QRCode.toString(`SMSTO:${r.shortcode}:${r.text}`, { type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: '#110e1cff', light: '#ffffffff' } })
   await db.phoneVerification.create({ data: { sessionId: r.sessionId, userId, phone, text: r.text, expiresAt: new Date(r.expiresAt) } })
   return { ...r, phone }
 }
@@ -76,16 +82,12 @@ export async function checkPhoneVerification(sessionId: string, userId: string |
   } else {
     const res = await fetch(`${API}/sessions/${encodeURIComponent(sessionId)}`, { signal: AbortSignal.timeout(10_000), cache: 'no-store' })
     const s = (await res.json().catch(() => ({}))) as { sessionStatus?: string }
+    // VERIFIED stays VERIFIED after the session's time runs out
     if (s.sessionStatus === 'EXPIRED' || res.status === 404) return { status: 'EXPIRED' }
     if (s.sessionStatus !== 'VERIFIED') return { status: 'PENDING' }
-    const pr = await fetch(`${API}/sessions/${encodeURIComponent(sessionId)}/phone`, {
-      signal: AbortSignal.timeout(10_000), cache: 'no-store', headers: { authorization: `Bearer ${(await mode()).key}` },
-    })
-    const p = (await pr.json().catch(() => ({}))) as { phone?: string }
-    phone = pr.ok && p.phone ? phoneMn(p.phone) : null
-    if (!phone) throw new AppError('Баталгаажуулалтыг шалгаж чадсангүй. Дахин оролдоно уу.', 502)
+    // the session was created for the number stored with it, so that number is the verified one
+    phone = v.phone
   }
-  if (phone !== v.phone) throw new AppError('Өөр дугаараас илгээсэн байна. Оруулсан дугаараасаа илгээнэ үү.')
   const used = await db.phoneVerification.updateMany({ where: { id: v.id, usedAt: null }, data: { usedAt: new Date() } })
   if (!used.count) throw new AppError('Энэ баталгаажуулалт ашиглагдсан байна.')
   if (userId) {
