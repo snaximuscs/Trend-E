@@ -5,9 +5,6 @@ import { Check, CheckCircle2, Copy, Loader2, MessageSquareText, RefreshCw, Rotat
 import { checkVerify, startVerify } from '@/app/phone-actions'
 import type { VerifyStart } from '@/modules/auth/phone'
 
-// what the mobile operator charges the shopper for the one SMS (verify.mn Verify service)
-const FEE = '150 ₮'
-
 /** A precise pointer that can hover: a computer, where a QR replaces the "open messages" button. */
 function useDesktop() {
   const [desktop, setDesktop] = useState<boolean | null>(null)
@@ -106,7 +103,7 @@ export function PhoneVerify({ next, phone: initial = '' }: { next: string; phone
       </label>
       {error && <p role="alert" className="text-sm text-bad">{error}</p>}
       <button className="btn btn-primary !rounded-full" disabled={pending}>{pending ? <><Loader2 size={16} className="animate-spin" />Түр хүлээнэ үү…</> : 'Үргэлжлүүлэх'}</button>
-      <p className="text-xs text-muted">Танд код ирэхгүй. Та энэ дугаартай утаснаасаа богино мессеж илгээж баталгаажуулна. Үүрэн оператор мессеж бүрт <b>{FEE}</b> тооцно.</p>
+      <p className="text-xs text-muted">Танд код ирэхгүй. Та энэ дугаартай утаснаасаа богино мессеж илгээж баталгаажуулна.</p>
     </form>
   )
 
@@ -139,7 +136,6 @@ export function PhoneVerify({ next, phone: initial = '' }: { next: string; phone
       {s.instruction && <p className="text-sm">{s.instruction}</p>}
       <ul className="grid gap-1 text-xs text-muted">
         <li>• 2 SIM-тэй бол <b className="text-ink">{s.phone}</b> дугаартай SIM-ээсээ илгээнэ үү.</li>
-        <li>• Илгээхэд үүрэн оператор <b className="text-ink">{FEE}</b> тооцно.</li>
       </ul>
 
       {expired ? (
