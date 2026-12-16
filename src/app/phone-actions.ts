@@ -23,8 +23,8 @@ export async function startVerify(phone: string): Promise<Result<VerifyStart>> {
   return run(async () => {
     const user = await currentUser()
     const m = await meta()
-    await rateLimit(`phonev:${m.ip}`, 8, 3600)
-    if (user) await rateLimit(`phonev:u:${user.id}`, 6, 3600)
+    await rateLimit(`phonev:${m.ip}`, 20, 3600)
+    if (user) await rateLimit(`phonev:u:${user.id}`, 15, 3600)
     return startPhoneVerification(phone, user?.id ?? null)
   })
 }
