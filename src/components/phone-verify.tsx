@@ -4,6 +4,17 @@ import { useRouter } from 'next/navigation'
 import { Check, CheckCircle2, Copy, Loader2, MessageSquareText, RefreshCw, RotateCcw, Smartphone, Timer } from 'lucide-react'
 import { checkVerify, startVerify } from '@/app/phone-actions'
 import type { VerifyStart } from '@/modules/auth/phone'
+import { isStaleDeploy, reloadOnce } from '@/lib/stale-deploy'
+
+/** A thrown action call (old release, network down) becomes a message instead of the error page. */
+async function safely<T>(call: () => Promise<{ ok: true; data: T } | { ok: false; error: string }>) {
+  try {
+    return await call()
+  } catch (e) {
+    if (isStaleDeploy(e) && reloadOnce()) return { ok: false as const, error: 'Сайт шинэчлэгдлээ. Хуудсыг дахин ачаалж байна…' }
+    return { ok: false as const, error: 'Холболт тасарлаа. Дахин оролдоно уу.' }
+  }
+}
 
 /** A precise pointer that can hover: a computer, where a QR replaces the "open messages" button. */
 function useDesktop() {
@@ -50,8 +61,10 @@ export function PhoneVerify({ next, phone: initial = '' }: { next: string; phone
     if (!s || busy.current) return
     busy.current = true
     if (manual) setChecking(true)
-    const r = await checkVerify(s.sessionId).finally(() => { busy.current = false; setChecking(false) })
-    if (!r.ok) { setError(r.error); setS(null); return }
+    const r = await safely(() => checkVerify(s.sessionId)).finally(() => { busy.current = false; setChecking(false) })
+    // a dropped connection is retried by the next poll; only a server answer ends the session
+    if (!r.ok) { setError(r.error); if (!r.error.startsWith('Холболт')) setS(null); return }
+    setError('')
     if (r.data.status === 'VERIFIED') { setDone(true); setTimeout(() => { router.replace(next); router.refresh() }, 900) }
     else if (r.data.status === 'EXPIRED') setExpired(true)
   }, [s, next, router])
@@ -79,7 +92,7 @@ export function PhoneVerify({ next, phone: initial = '' }: { next: string; phone
     e?.preventDefault()
     setError(''); setExpired(false); setDone(false)
     start(async () => {
-      const r = await startVerify(phone)
+      const r = await safely(() => startVerify(phone))
       if (r.ok) setS(r.data)
       else setError(r.error)
     })

@@ -41,22 +41,28 @@ export async function startPhoneVerification(raw: string, userId: string | null)
   } else {
     // every attempt gets a fresh random text: 409 (same phone and text still active), no answer and 5xx
     // all mean "try again with a new session"; there is no idempotency key to reuse
+    const tries: string[] = []
     for (let i = 0; i < 3 && !r; i++) {
       const text = newText()
       const res = await fetch(`${API}/sessions`, {
         method: 'POST', signal: AbortSignal.timeout(10_000),
         headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
         body: JSON.stringify({ phone, text }),
-      }).catch(() => null)
-      if (!res || res.status === 409 || res.status >= 500) continue
+      }).catch((e: Error) => { tries.push(`network: ${e.cause instanceof Error ? e.cause.message : e.message}`); return null })
+      if (!res) continue
+      if (res.status === 409 || res.status >= 500) { tries.push(`HTTP ${res.status}`); continue }
       const j = (await res.json().catch(() => ({}))) as Record<string, string>
       if (!res.ok || !j.sessionId) {
-        console.error(JSON.stringify({ level: 'error', msg: 'verify.mn session failed', status: res.status, code: j.code }))
+        // the error body never contains the key; its message says what verify.mn rejected
+        console.error(JSON.stringify({ level: 'error', msg: 'verify.mn session failed', status: res.status, code: j.code, message: j.message }))
         throw new AppError('SMS баталгаажуулалт түр ажиллахгүй байна. Дахин оролдоно уу.', 502)
       }
       r = { sessionId: j.sessionId, shortcode: j.shortcode ?? '144773', text: j.text ?? text, smsUri: j.smsUri, instruction: j.displayInstruction, expiresAt: j.expiresAt, qr: '' }
     }
-    if (!r) throw new AppError('SMS баталгаажуулалт түр ажиллахгүй байна. Дахин оролдоно уу.', 502)
+    if (!r) {
+      console.error(JSON.stringify({ level: 'error', msg: 'verify.mn session failed', tries }))
+      throw new AppError('SMS баталгаажуулалт түр ажиллахгүй байна. Дахин оролдоно уу.', 502)
+    }
   }
   // desktop shows this QR: scanning it opens the phone's messages app with the number and text filled in
   r.qr = await QRCode.toString(`SMSTO:${r.shortcode}:${r.text}`, { type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: '#110e1cff', light: '#ffffffff' } })
